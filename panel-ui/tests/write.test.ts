@@ -11,7 +11,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /** 记录发出的命令（`sendCommand` 的替身）。 */
 const sent: Array<Record<string, unknown>> = [];
 
-vi.mock('@echo-agent/panel', () => ({
+// 注意 specifier 是**替身路径**而不是 `@echo-agent/panel`：后者由
+// `vitest.config.ts` 的 alias 解析到同一个文件，而 `vi.mock` 按**解析后的 id**
+// 匹配——写包名会匹配不上，于是这条 mock 静默失效（表现是命令根本没被记录）。
+vi.mock('./stubs/panel', () => ({
   sendCommand: (command: Record<string, unknown>) => {
     sent.push(command);
     return true;

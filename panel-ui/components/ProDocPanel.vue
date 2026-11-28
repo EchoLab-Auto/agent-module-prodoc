@@ -34,13 +34,13 @@
 //! `hint` 是 `~` 缩写的完整路径。本机就真实存在两个都叫 `document` 的根，
 //! 只显示末段时它们一模一样。
 
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import NeumorphismButton from '@echolab-auto/ui-frame/components/NeumorphismButton';
 import PanelIcon from '@echo-agent/panel/components/PanelIcon';
 import { DocGraphViewer } from '../vendor/prodoc-renderer/index.js';
 import '../vendor/prodoc-renderer/index.css';
 import { activeEntry, activeReport, activeRoot, browse, check, closeRoot, openRoot, prodoc, refresh, requestRoots } from '../index';
-import { breadcrumbs, describeBundle, parentPath } from '../prodoc';
+import { breadcrumbs, depthChoices, depthLabel, describeBundle, parentPath } from '../prodoc';
 import { deleteFile, saveFile } from '../write';
 
 const props = defineProps<{
@@ -90,21 +90,42 @@ function loadDepthMode(): string {
 const depthMode = ref(loadDepthMode());
 const maxDepth = computed(() => (depthMode.value === 'all' ? null : Number(depthMode.value)));
 
-/**
- * 下拉选项：固定几档 + **当前值**。
- *
- * 带上当前值是因为层带标签可直接点（点「L3」= 只看前 4 层），那个数字不一定
- * 落在固定档位里——不在的话 `<select>` 会显示空白，看起来像坏了。
- */
-const depthOptions = computed(() => {
-  const fixed = depthMode.value === 'all' ? [] : [Number(depthMode.value)];
-  return [...new Set([...fixed, 2, 3, 4, 6].filter((n) => Number.isFinite(n)))].sort((a, b) => a - b);
-});
+/** 下拉是否展开（自己画的下拉，原生 <select> 见模板里的说明）。 */
+const depthOpen = ref(false);
+/** 下拉的档位：固定几档 + **当前值**（点层带可能产生任意层数）。 */
+const depthChoiceList = computed(() => depthChoices(maxDepth.value));
+/** 触发器上显示的当前档位文案。 */
+const currentDepthLabel = computed(() => depthLabel(maxDepth.value));
+
+/** 选中一档并收起。 */
+function chooseDepth(value: string): void {
+  depthMode.value = value;
+  depthOpen.value = false;
+}
 
 /** 点层带：只显示到该层（`limit` 是「层数」，等于 depth+1）。 */
 function pickDepth(limit: number): void {
   depthMode.value = String(limit);
 }
+
+/**
+ * 点别处收起下拉。
+ *
+ * 监听 `document` 而不是给自己加 `@blur`：下拉里的选项是**兄弟节点**，不是触发器
+ * 的子节点，`blur` 会在点击选项之前就触发、把列表先收掉（经典坑：选项点不到）。
+ * 选项与触发器本身都 `@click.stop`，所以这条只在"点空白处"时生效。
+ */
+function closeDepthOnOutside(): void {
+  depthOpen.value = false;
+}
+watch(depthOpen, (open) => {
+  if (typeof document === 'undefined') return; // SSR / 单测
+  if (open) document.addEventListener('click', closeDepthOnOutside);
+  else document.removeEventListener('click', closeDepthOnOutside);
+});
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') document.removeEventListener('click', closeDepthOnOutside);
+});
 watch(depthMode, (next) => {
   try {
     localStorage.setItem(DEPTH_KEY, next);
@@ -196,13 +217,36 @@ onMounted(() => {
           <span class="prodoc-summary">{{ summary }}</span>
         </div>
         <div class="prodoc-bar-actions">
-          <label class="prodoc-depth" title="只画到第 N 层：大图先看骨架，需要时再逐层展开">
-            <span class="prodoc-depth-label">层级</span>
-            <select v-model="depthMode">
-              <option value="all">全部</option>
-              <option v-for="opt in depthOptions" :key="opt" :value="String(opt)">前 {{ opt }} 层</option>
-            </select>
-          </label>
+          <!-- 层级：**自己画的下拉**，不用原生 <select>。
+               原生 select 的三个坑：`appearance:none` 去掉箭头后看起来像纯文字（用户
+               以为没渲染）；弹出层是浏览器原生绘制的，颜色跟随系统而不受这里控制，
+               深色主题下选项与背景同色 = 一张空白列表；`option` 无法带图标/字数。
+               自己画一个按钮 + 列表，样式与行为都在本组件里，上面三条一次性消掉。 -->
+          <div class="prodoc-depth">
+            <button
+              type="button"
+              class="prodoc-depth-trigger"
+              title="只画到第 N 层：大图先看骨架，需要时再逐层展开"
+              aria-haspopup="listbox"
+              :aria-expanded="depthOpen"
+              @click.stop="depthOpen = !depthOpen"
+            >
+              <span class="prodoc-depth-label">层级</span>
+              <span class="prodoc-depth-value">{{ currentDepthLabel }}</span>
+              <span class="prodoc-depth-caret" aria-hidden="true">▾</span>
+            </button>
+            <ul v-if="depthOpen" class="prodoc-depth-menu" role="listbox" aria-label="层级">
+              <li
+                v-for="opt in depthChoiceList"
+                :key="opt.value"
+                role="option"
+                :aria-selected="opt.value === depthMode"
+                :class="['prodoc-depth-item', { 'is-active': opt.value === depthMode }]"
+              >
+                <button type="button" @click.stop="chooseDepth(opt.value)">{{ opt.label }}</button>
+              </li>
+            </ul>
+          </div>
           <NeumorphismButton
             variant="glass"
             shape="pill"
@@ -420,40 +464,105 @@ onMounted(() => {
 .prodoc-summary {
   font-size: 12px;
   opacity: 0.68;
+  white-space: nowrap;
+}
+
 .prodoc-bar-actions {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-/* 层级选择器：与胶囊按钮同高，原生 select 去掉默认外观 */
+/* 层级下拉：与胶囊按钮同高；弹出层显式给定前景/背景色 ——
+   颜色绝不靠继承（原生 select 的弹出层就是栽在这上面：深色主题下选项与背景同色，
+   列表看起来是空的）。 */
 .prodoc-depth {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.prodoc-depth-trigger {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0 10px;
   height: 32px;
+  padding: 0 10px 0 12px;
+  border: none;
   border-radius: 999px;
+  background: transparent;
+  font: inherit;
   font-size: 12px;
   color: var(--nm-text-secondary, #666);
+  cursor: pointer;
+  white-space: nowrap;
   box-shadow: inset 2px 2px 4px var(--nm-shadow-dark, rgba(0, 0, 0, 0.12)),
     inset -2px -2px 4px var(--nm-shadow-light, rgba(255, 255, 255, 0.7));
+}
+
+.prodoc-depth-trigger:hover {
+  color: var(--nm-text-primary, #333);
 }
 
 .prodoc-depth-label {
   opacity: 0.7;
 }
 
-.prodoc-depth select {
-  appearance: none;
+.prodoc-depth-value {
+  font-weight: 600;
+}
+
+.prodoc-depth-caret {
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.7;
+  transition: transform 0.15s;
+}
+
+.prodoc-depth-trigger[aria-expanded='true'] .prodoc-depth-caret {
+  transform: rotate(180deg);
+}
+
+.prodoc-depth-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 132px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 12px;
+  /* 显式给底色与前色，见上面的注释 */
+  background: var(--nm-surface-color, var(--nm-bg-color, #e0e0e0));
+  color: var(--nm-text-primary, #333);
+  border: 1px solid var(--nm-border-subtle, rgba(0, 0, 0, 0.08));
+  box-shadow: 6px 6px 14px var(--nm-shadow-dark, rgba(0, 0, 0, 0.16)),
+    -6px -6px 14px var(--nm-shadow-light, rgba(255, 255, 255, 0.8));
+}
+
+.prodoc-depth-item button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
   border: none;
+  border-radius: 8px;
   background: transparent;
   color: inherit;
   font: inherit;
-  padding: 0 2px;
+  font-size: 12px;
+  text-align: left;
   cursor: pointer;
-  outline: none;
 }
+
+.prodoc-depth-item button:hover {
+  background: var(--nm-surface-raised, rgba(0, 0, 0, 0.06));
+}
+
+.prodoc-depth-item.is-active button {
+  color: var(--nm-primary-color, #cdfa4e);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--nm-primary-color, #cdfa4e) 16%, transparent);
 }
 
 .prodoc-error {
