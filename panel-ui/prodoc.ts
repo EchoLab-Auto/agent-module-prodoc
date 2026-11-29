@@ -403,17 +403,17 @@ export function parentPath(path: string | null, roots: ProDocRoot[]): string | n
 /**
  * 层级窗口的固定档位（`maxDepth` 的取值）。
  *
- * 抽成常量而不是写死在模板里：面板下拉的选项、层带点击的目标、以及测试断言
- * 都引用同一份，改档位时不会有一处漏改（漏改的表现是"某个档位点了没反应"）。
+ * 抽成常量而不是写死在模板里：面板下拉的选项与测试断言都引用同一份，改档位时
+ * 不会有一处漏改（漏改的表现是"某个档位点了没反应"）。
  */
 export const DEPTH_STEPS: readonly number[] = [2, 3, 4, 6];
 
 /**
  * 下拉要显示的全部档位（含「全部」）。
  *
- * `current` 是当前生效的层数（`null` = 全部）。它被**并入**列表：点层带可以得到
- * 任意档位（比如 5 层），那种值不一定落在固定档位里——不在列表里的话触发器会
- * 显示空白，看起来像坏了。
+ * `current` 是当前生效的层数（`null` = 全部）。它被**并入**列表：`prodoc.depth-mode`
+ * 存在 localStorage 里，用户可能带着旧版本存下的、不在固定档位里的值回来（曾经点
+ * 层带能得到任意层数）；不并入的话触发器会显示空白，看起来像坏了。
  */
 export function depthChoices(current: number | null): Array<{ value: string; label: string }> {
   const extra = current === null ? [] : [current];

@@ -68,7 +68,7 @@ describe('补丁 2026-11-group-loose（组框误伤时降级）', () => {
     expect(css).toContain('.pd-doc-group--loose .pd-doc-group__resize{display:none}');
   });
 });
-describe('补丁 2026-11-depth-window（层带 + 层级窗口）', () => {
+describe('补丁 2026-11-depth-window（层级窗口）', () => {
   it('组件接受 maxDepth，且缺省（不传）时不过滤', () => {
     expect(renderer).toContain('maxDepth: {}');
     // 判定必须是「假值就放行」：面板默认不传 → 完整图，与旧行为一致。
@@ -86,16 +86,28 @@ describe('补丁 2026-11-depth-window（层带 + 层级窗口）', () => {
     expect(renderer).toContain('hiddenTails(t.id) ?');
     expect(css).toContain('.pd-doc-box__tail{');
   });
+});
 
-  it('层带由布局后的 K 反推，并排除折叠出来的组超节点', () => {
-    expect(renderer).toContain('layerBands = t(() =>');
-    expect(renderer).toContain('if (box.attrs && box.attrs.type === "group") continue;');
-    expect(css).toContain('.pd-layer-band{');
+describe('补丁 2026-11-drop-layer-band（删除层带）', () => {
+  it('渲染器里不再有层带与它的点击事件', () => {
+    // 删除型守卫：升级 vendor 覆盖 dist 时层带会复活，而画布照旧能打开。
+    expect(renderer).not.toContain('layerBands');
+    expect(renderer).not.toContain('pd-layer-band');
+    expect(renderer).not.toContain('depth-pick');
+    expect(css).not.toContain('pd-layer-band');
   });
 
-  it('层带标签可点击：把窗口收到该层（depth+1）', () => {
-    expect(renderer).toContain('emits: ["navigate", "save", "depth-pick"],');
-    expect(renderer).toContain('se("depth-pick", b.depth + 1)');
+  it('层带的反推依赖（布局后框的 depth 扫描）一并删掉', () => {
+    // 这条 pattern 只服务于 layerBands；留着说明只删了模板、没删计算。
+    expect(renderer).not.toContain('if (box.attrs && box.attrs.type === "group") continue;');
+  });
+
+  it('删的是层带，层级窗口本身仍在', () => {
+    // 反向断言：防"删多了"。maxDepth 过滤与 +N 角标是层级窗口的核心，误删会
+    // 让下拉变成点了没反应的死控件。
+    expect(renderer).toContain('maxDepth: {}');
+    expect(renderer).toContain('if (!limit || !Number.isFinite(limit) || limit <= 0) return e;');
+    expect(renderer).toContain('hiddenTails(t.id) ?');
   });
 });
 describe('补丁 2026-11-drop-blocks（删除「分块」概念）', () => {

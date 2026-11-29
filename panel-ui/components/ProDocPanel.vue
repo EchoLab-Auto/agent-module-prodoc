@@ -92,7 +92,7 @@ const maxDepth = computed(() => (depthMode.value === 'all' ? null : Number(depth
 
 /** 下拉是否展开（自己画的下拉，原生 <select> 见模板里的说明）。 */
 const depthOpen = ref(false);
-/** 下拉的档位：固定几档 + **当前值**（点层带可能产生任意层数）。 */
+/** 下拉的档位：固定几档 + **当前值**（localStorage 里可能是旧版本留下的任意档）。 */
 const depthChoiceList = computed(() => depthChoices(maxDepth.value));
 /** 触发器上显示的当前档位文案。 */
 const currentDepthLabel = computed(() => depthLabel(maxDepth.value));
@@ -101,11 +101,6 @@ const currentDepthLabel = computed(() => depthLabel(maxDepth.value));
 function chooseDepth(value: string): void {
   depthMode.value = value;
   depthOpen.value = false;
-}
-
-/** 点层带：只显示到该层（`limit` 是「层数」，等于 depth+1）。 */
-function pickDepth(limit: number): void {
-  depthMode.value = String(limit);
 }
 
 /**
@@ -321,7 +316,6 @@ onMounted(() => {
           :key="`${core ?? ''}|${prodoc.root ?? ''}`"
           :files="entry.files"
           :max-depth="maxDepth"
-          @depth-pick="pickDepth"
           :save-handler="handleSave"
           :delete-handler="handleDelete"
         />

@@ -1,0 +1,84 @@
+diff --git a/panel-ui/vendor/prodoc-renderer/index.css b/panel-ui/vendor/prodoc-renderer/index.css
+index 050a67d..df49a72 100644
+--- a/panel-ui/vendor/prodoc-renderer/index.css
++++ b/panel-ui/vendor/prodoc-renderer/index.css
+@@ -4,8 +4,5 @@
+ .pd-doc-group--loose{border-color:transparent;background:none;pointer-events:none}.pd-doc-group--loose .pd-doc-group__label{pointer-events:auto;opacity:.9}.pd-doc-group--loose .pd-doc-group__resize{display:none}
+ /* 补丁 2026-11-depth-window：层带 = 每层一条淡背景 + 左侧层号。
+    没有它，分层布局在视觉上是一堆散落的框——看不出谁和谁同层、往下是第几层。 */
+-.pd-layer-band{position:absolute;left:0;pointer-events:none;z-index:0;background:color-mix(in srgb, var(--nm-text-secondary,#666) 4%, transparent);border-radius:14px}
+-.pd-layer-band__label{position:absolute;left:10px;top:8px;padding:1px 6px;border:none;border-radius:8px;background:transparent;font:inherit;font-size:11px;letter-spacing:.04em;text-align:left;color:var(--nm-text-secondary,#666);opacity:.55;cursor:pointer;white-space:nowrap}
+-.pd-layer-band__label:hover{opacity:1;background:color-mix(in srgb, var(--nm-text-secondary,#666) 12%, transparent)}
+ /* 补丁 2026-11-depth-window：可见框上标出「还有 N 篇子文档被层级藏起」。 */
+ .pd-doc-box__tail{position:absolute;right:8px;bottom:6px;padding:0 6px;border-radius:8px;font-size:11px;line-height:16px;color:var(--nm-primary-color,#cdfa4e);background:color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 18%, transparent);pointer-events:none}
+diff --git a/panel-ui/vendor/prodoc-renderer/index.js b/panel-ui/vendor/prodoc-renderer/index.js
+index 080f1b4..2baaa56 100644
+--- a/panel-ui/vendor/prodoc-renderer/index.js
++++ b/panel-ui/vendor/prodoc-renderer/index.js
+@@ -1457,7 +1457,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 		collapsedGroups: {},
+ 		maxDepth: {}
+ 	},
+-	emits: ["navigate", "save", "depth-pick"],
++	emits: ["navigate", "save"],
+ 	setup(c, { emit: se }) {
+ 		let O = c, le = se, fe = g(null), { theme: pe } = D();
+ 		function j(e, t = "info", n = 4e3) {
+@@ -1967,35 +1967,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 				};
+ 			});
+ 			return [...t, ...n];
+-		}), layerBands = t(() => {
+-			// 层带（本地补丁 2026-11-depth-window）：把「第几层」画出来。
+-			//
+-			// 分层布局本身没有视觉边界——用户看到的是散落的框，看不出「这几篇
+-			// 同层、从这条线往下是子文档」。层带 = 每层一条淡背景 + 左侧层号，
+-			// 由**布局后的** `K` 反推 y 区间（不是重新算布局，避免两处口径分叉）。
+-			let bands = /* @__PURE__ */ new Map();
+-			for (let box of K.value) {
+-				if (box.attrs && box.attrs.type === "group") continue;
+-				let depth = typeof box.depth === "number" ? box.depth : 0;
+-				let top = box.y, bottom = box.y + box.h;
+-				let cur = bands.get(depth);
+-				if (!cur) bands.set(depth, {
+-					top,
+-					bottom,
+-					count: 1
+-				});
+-				else {
+-					cur.top = Math.min(cur.top, top);
+-					cur.bottom = Math.max(cur.bottom, bottom);
+-					cur.count += 1;
+-				}
+-			}
+-			return [...bands.entries()].sort((a, b) => a[0] - b[0]).map(([depth, v]) => ({
+-				depth,
+-				y: v.top,
+-				h: Math.max(v.bottom - v.top, 1),
+-				count: v.count
+-			}));
+ 		}), or = t(() => Ke.value.groupNodes.map((e) => {
+ 			let t = G.value?.get(e.id);
+ 			return t ? {
+@@ -3227,21 +3198,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 						Z.value = null;
+ 					}
+ 				}, [
+-					(h(!0), i(e, null, _(layerBands.value, (b) => (h(), i("div", {
+-						key: "layer-" + b.depth,
+-						class: "pd-layer-band",
+-						style: f({
+-							top: `${b.y}px`,
+-							height: `${b.h}px`,
+-							width: `${Xn.value.w}px`
+-						})
+-					}, [a("button", {
+-						type: "button",
+-						class: "pd-layer-band__label",
+-						"data-nm-no-pan": "",
+-						title: `只显示到第 ${b.depth} 层（${b.count} 篇）`,
+-						onClick: C((e) => se("depth-pick", b.depth + 1), ["stop"])
+-					}, "L" + b.depth + " · " + b.count, 1)]))), 128)),
+ 					(h(!0), i(e, null, _(lr.value, (e) => (h(), i("div", {
+ 						key: "group-" + e.name,
+ 						class: d(["pd-doc-group", { "pd-dim": pr(e), "pd-doc-group--loose": looseGroups.value.has(e.name) }]),
