@@ -2,7 +2,7 @@
 prodoc: true
 id: overview
 title: ProDoc 文档群模块
-link: ["commands | 接口契约", "impl | 实现拆解", "deliver | 交付与集成"]
+link: ["commands | 接口契约", "impl | 实现拆解", "deliver | 交付与集成", "render | 渲染与元素"]
 ---
 
 # ProDoc 文档群模块
@@ -56,6 +56,7 @@ graph LR
 | 接口契约 | [命令契约](./commands.md) | 七个命令、八条事件、配置与沙箱 |
 | 实现拆解 | [代码结构](./impl.md) | 扫描、写盘、检查三个纯逻辑单元 |
 | 交付与集成 | [交付形态](./deliver.md) | 面板 bundle、技能、宿主接线、开发测试 |
+| 渲染与元素 | [渲染规则与可用元素](./render.md) | 框/分块/连线/分组/层带能长什么样、为什么 |
 
 ## 与 ProDoc CLI 的刻意差异
 
