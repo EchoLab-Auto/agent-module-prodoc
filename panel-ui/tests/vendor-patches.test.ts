@@ -98,3 +98,33 @@ describe('补丁 2026-11-depth-window（层带 + 层级窗口）', () => {
     expect(renderer).toContain('se("depth-pick", b.depth + 1)');
   });
 });
+describe('补丁 2026-11-drop-blocks（删除「分块」概念）', () => {
+  it('渲染器里不再有 blocks 字段、H2 提取或分块面板', () => {
+    // 这条断言是**删除型**补丁的守卫：升级 vendor 把 dist 整个覆盖回来时，
+    // 分块面板会连同 H2 提取一起复活，而画布照旧能打开——只有这里会红。
+    expect(renderer).not.toContain('pd-doc-blocks-pop');
+    expect(renderer).not.toContain('.blocks');
+    expect(renderer).not.toContain('blocks:');
+  });
+
+  it('搜索索引里不再有章节级命中', () => {
+    const search = readFileSync(
+      fileURLToPath(new URL('../vendor/prodoc-core/search-AsFgefFm.js', import.meta.url)),
+      'utf8',
+    );
+    expect(search).not.toContain('lowerBlocks');
+    expect(search).not.toContain('"heading"');
+  });
+
+  it('样式里不再有分块面板规则', () => {
+    expect(css).not.toContain('pd-doc-blocks');
+  });
+
+  it('删掉的只是分块，框与连线的实现仍在', () => {
+    // 反向断言：防止"删多了"。这三样是图的最小骨架，任何一条消失都说明补丁
+    // 越界了（曾经的风险是连同 vnode 常量一起误删相邻定义）。
+    expect(renderer).toContain('pd-doc-box');
+    expect(renderer).toContain('pd-relation');
+    expect(renderer).toContain('pd-doc-group');
+  });
+});

@@ -800,26 +800,6 @@ function z(e) {
 function B(e) {
 	return e.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*_~]/g, "").replace(/<[^>]+>/g, "").trim();
 }
-function V(e) {
-	let t = [], n = null;
-	for (let r of e.split("\n")) {
-		let e = r.match(/^\s*(`{3,}|~{3,})/);
-		if (e) {
-			n === null ? n = e[1][0] : e[1][0] === n && (n = null);
-			continue;
-		}
-		if (n !== null) continue;
-		let i = r.match(/^##[ \t]+(.+?)\s*#*\s*$/);
-		if (i) {
-			let e = B(i[1]);
-			e && t.push({
-				anchor: z(e),
-				title: e
-			});
-		}
-	}
-	return t.length >= 2 ? t : [];
-}
 function te(e, t, n) {
 	return g(e.map((e) => e.id), t.map((e) => ({
 		from: e.from,
@@ -854,14 +834,13 @@ function ne(e, t, n, r) {
 function re(e) {
 	let t = Object.keys(e).sort(), i = [], a = /* @__PURE__ */ new Map(), o = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Map();
 	for (let r of t) {
-		let { params: t, body: c } = n(e[r]), l = typeof t.id == "string" && t.id.trim() !== "" ? t.id.trim() : r.replace(/\.md$/, ""), u = typeof t.title == "string" && t.title.trim() !== "" && t.title.trim() || I(c) || l, d = V(c), f = D(t.w) ?? 220, p = D(t.h) ?? 96, m = {};
+		let { params: t, body: c } = n(e[r]), l = typeof t.id == "string" && t.id.trim() !== "" ? t.id.trim() : r.replace(/\.md$/, ""), u = typeof t.title == "string" && t.title.trim() !== "" && t.title.trim() || I(c) || l, f = D(t.w) ?? 220, p = D(t.h) ?? 96, m = {};
 		for (let [e, n] of Object.entries(t)) E.has(e) || (m[e] = n);
 		let h = {
 			id: l,
 			title: u,
 			docPath: r,
 			depth: 0,
-			blocks: d,
 			x: D(t.x) ?? 0,
 			y: D(t.y) ?? 0,
 			w: f,
@@ -1415,7 +1394,6 @@ function Ce(e) {
 var Q = {
 	title: 1e3,
 	path: 400,
-	heading: 300,
 	body: 20
 }, we = 2;
 function Te(e) {
@@ -1424,15 +1402,9 @@ function Te(e) {
 		id: e.id,
 		title: e.title,
 		body: e.body,
-		blocks: (e.blocks ?? []).map((e) => ({ ...e })),
 		lowerTitle: e.title.toLowerCase(),
 		lowerPath: e.docPath.toLowerCase(),
-		lowerBody: e.body.toLowerCase(),
-		lowerBlocks: (e.blocks ?? []).map((e) => ({
-			title: e.title,
-			anchor: e.anchor,
-			lower: e.title.toLowerCase()
-		}))
+		lowerBody: e.body.toLowerCase()
 	}));
 }
 function $(e, t, n = 8) {
@@ -1482,16 +1454,6 @@ function De(e, t, n = {}) {
 			snippet: t.docPath,
 			ranges: $(t.lowerPath, r).map((e) => [e, e + r.length]),
 			score: Q.path
-		});
-		for (let e of t.lowerBlocks) e.lower.includes(r) && s.push({
-			docPath: t.docPath,
-			boxId: t.id,
-			title: t.title,
-			kind: "heading",
-			snippet: e.title,
-			ranges: $(e.lower, r).map((e) => [e, e + r.length]),
-			anchor: e.anchor,
-			score: Q.heading + $(e.lower, r).length * 5
 		});
 		if (o) {
 			let e = $(t.lowerBody, r, we);

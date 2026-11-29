@@ -711,26 +711,6 @@ function Ie(e) {
 function Le(e) {
 	return e.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*_~]/g, "").replace(/<[^>]+>/g, "").trim();
 }
-function Re(e) {
-	let t = [], n = null;
-	for (let r of e.split("\n")) {
-		let e = r.match(/^\s*(`{3,}|~{3,})/);
-		if (e) {
-			n === null ? n = e[1][0] : e[1][0] === n && (n = null);
-			continue;
-		}
-		if (n !== null) continue;
-		let i = r.match(/^##[ \t]+(.+?)\s*#*\s*$/);
-		if (i) {
-			let e = Le(i[1]);
-			e && t.push({
-				anchor: Ie(e),
-				title: e
-			});
-		}
-	}
-	return t.length >= 2 ? t : [];
-}
 function ze(e, t, n) {
 	return we(e.map((e) => e.id), t.map((e) => ({
 		from: e.from,
@@ -765,14 +745,13 @@ function Be(e, t, n, r) {
 function Ve(e) {
 	let t = Object.keys(e).sort(), n = [], r = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Map();
 	for (let o of t) {
-		let { params: t, body: s } = ge(e[o]), c = typeof t.id == "string" && t.id.trim() !== "" ? t.id.trim() : o.replace(/\.md$/, ""), l = typeof t.title == "string" && t.title.trim() !== "" && t.title.trim() || Ne(s) || c, u = Re(s), d = F(t.w) ?? 220, f = F(t.h) ?? 96, p = {};
+		let { params: t, body: s } = ge(e[o]), c = typeof t.id == "string" && t.id.trim() !== "" ? t.id.trim() : o.replace(/\.md$/, ""), l = typeof t.title == "string" && t.title.trim() !== "" && t.title.trim() || Ne(s) || c, d = F(t.w) ?? 220, f = F(t.h) ?? 96, p = {};
 		for (let [e, n] of Object.entries(t)) Ee.has(e) || (p[e] = n);
 		let m = {
 			id: c,
 			title: l,
 			docPath: o,
 			depth: 0,
-			blocks: u,
 			x: F(t.x) ?? 0,
 			y: F(t.y) ?? 0,
 			w: d,
@@ -1303,7 +1282,6 @@ function ct(e, t) {
 var lt = {
 	title: 1e3,
 	path: 400,
-	heading: 300,
 	body: 20
 }, ut = 2;
 function dt(e) {
@@ -1312,15 +1290,9 @@ function dt(e) {
 		id: e.id,
 		title: e.title,
 		body: e.body,
-		blocks: (e.blocks ?? []).map((e) => ({ ...e })),
 		lowerTitle: e.title.toLowerCase(),
 		lowerPath: e.docPath.toLowerCase(),
 		lowerBody: e.body.toLowerCase(),
-		lowerBlocks: (e.blocks ?? []).map((e) => ({
-			title: e.title,
-			anchor: e.anchor,
-			lower: e.title.toLowerCase()
-		}))
 	}));
 }
 function ft(e, t, n = 8) {
@@ -1370,16 +1342,6 @@ function mt(e, t, n = {}) {
 			snippet: t.docPath,
 			ranges: ft(t.lowerPath, r).map((e) => [e, e + r.length]),
 			score: lt.path
-		});
-		for (let e of t.lowerBlocks) e.lower.includes(r) && s.push({
-			docPath: t.docPath,
-			boxId: t.id,
-			title: t.title,
-			kind: "heading",
-			snippet: e.title,
-			ranges: ft(e.lower, r).map((e) => [e, e + r.length]),
-			anchor: e.anchor,
-			score: lt.heading + ft(e.lower, r).length * 5
 		});
 		if (o) {
 			let e = ft(t.lowerBody, r, ut);
@@ -1457,15 +1419,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 	"aria-label",
 	"title",
 	"onClick"
-], Kt = ["aria-label", "onPointerdown"], qt = {
-	class: "pd-doc-blocks-pop__card",
-	role: "menu"
-}, Jt = [
-	"title",
-	"aria-label",
-	"onClick",
-	"onKeydown"
-], Yt = ["aria-label", "onClick"], Xt = ["aria-label"], Zt = ["aria-label", "onKeydown"], Qt = ["width", "height"], $t = { class: "pd-edge-handle-grp" }, en = ["cx", "cy"], tn = ["cx", "cy"], nn = { class: "pd-edge-handle-grp" }, rn = ["cx", "cy"], an = ["cx", "cy"], on = {
+], Kt = ["aria-label", "onPointerdown"], Xt = ["aria-label"], Zt = ["aria-label", "onKeydown"], Qt = ["width", "height"], $t = { class: "pd-edge-handle-grp" }, en = ["cx", "cy"], tn = ["cx", "cy"], nn = { class: "pd-edge-handle-grp" }, rn = ["cx", "cy"], an = ["cx", "cy"], on = {
 	key: 2,
 	class: "pd-edit-toolbar",
 	role: "toolbar",
@@ -1491,7 +1445,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 }, Tn = { class: "pd-conflict-col pd-conflict-col--mine" }, En = { class: "pd-conflict-pre" }, Dn = {
 	key: 1,
 	class: "pd-conflict-tip"
-}, On = 40, kn = 4, An = 30, jn = /* @__PURE__ */ c({
+}, On = 40, kn = 4, jn = /* @__PURE__ */ c({
 	__name: "DocGraphViewer",
 	props: {
 		files: {},
@@ -1756,8 +1710,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 			docPath: e.docPath,
 			id: e.id,
 			title: e.title,
-			body: Xe.value[e.docPath] ?? "",
-			blocks: e.blocks
+			body: Xe.value[e.docPath] ?? ""
 		})))), Pn = t(() => !pt.value || jn.value.trim() === "" ? [] : ht(mt(Nn.value, jn.value, { limit: 40 }))), Fn = t(() => Pn.value.flatMap((e) => e.hits));
 		b(jn, () => {
 			Mn.value = 0;
@@ -2003,7 +1956,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 					title: e.title,
 					docPath: "",
 					depth: 0,
-					blocks: [],
 					x: t?.x ?? e.x,
 					y: t?.y ?? e.y,
 					w: e.w,
@@ -2191,7 +2143,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 			}
 			layoutSavedFlag.value = true, j(d > 0 ? `布局已保存（${r} 篇；另 ${d} 篇有未保存的正文修改，请用编辑模式的保存）` : `布局已保存（${r} 篇）`, "success", d > 0 ? 6e3 : 3e3);
 		}
-		let hr = (e) => e.blocks.slice(0, 6), gr = (e) => Math.max(0, e.blocks.length - 6), _r = (e) => (hr(e).length + +(gr(e) > 0)) * An + 12, vr = (e) => e.y + e.h + 6 + _r(e) > Zn.value.y + Zn.value.h, q = g(!1), J = g("select"), Y = /* @__PURE__ */ new Set(), yr = g({
+		let q = g(!1), J = g("select"), Y = /* @__PURE__ */ new Set(), yr = g({
 			title: "",
 			message: "",
 			action: null
@@ -2415,19 +2367,12 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 				end: Gr
 			}), Wr();
 		}
-		let { isTouch: Kr } = oe(), qr = g(null);
 		function Jr(e) {
 			if (Br) {
 				Br = !1;
 				return;
 			}
-			if (!q.value) {
-				if (Kr.value && e.blocks.length > 0 && qr.value !== e.id) {
-					qr.value = e.id;
-					return;
-				}
-				qr.value = null, Gi(e.docPath);
-			}
+			if (!q.value) Gi(e.docPath);
 		}
 		let X = g(null), Yr = g(null), Xr = null;
 		function Zr(e, t) {
@@ -3279,7 +3224,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 						c.panBy(-e.deltaX * n * 1.5, -e.deltaY * n * 1.5);
 					},
 					onClick: u[10] ||= (e) => {
-						Z.value = null, qr.value = null;
+						Z.value = null;
 					}
 				}, [
 					(h(!0), i(e, null, _(layerBands.value, (b) => (h(), i("div", {
@@ -3501,27 +3446,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 							onPointerdown: C((n) => $r(n, t, e), ["stop"]),
 							onClick: u[2] ||= C(() => {}, ["stop"])
 						}, null, 42, Kt)), 64)) : r("", !0),
-						t.blocks.length && !q.value ? (h(), i("div", {
-							key: 5,
-							class: d(["pd-doc-blocks-pop", {
-								"pd-doc-blocks-pop--above": vr(t),
-								"pd-doc-blocks-pop--force": qr.value === t.id
-							}])
-						}, [a("div", qt, [(h(!0), i(e, null, _(hr(t), (e) => (h(), i("button", {
-							key: e.anchor,
-							type: "button",
-							class: "pd-doc-blocks-pop__item",
-							title: e.title,
-							"aria-label": `跳转到「${e.title}」分块`,
-							onClick: C((n) => qi(t.docPath, e.anchor), ["stop"]),
-							onKeydown: [S(C((n) => qi(t.docPath, e.anchor), ["stop"]), ["enter"]), S(C((n) => qi(t.docPath, e.anchor), ["stop"]), ["space"])]
-						}, "▸ " + v(e.title), 41, Jt))), 128)), gr(t) > 0 ? (h(), i("button", {
-							key: 0,
-							type: "button",
-							class: "pd-doc-blocks-pop__item pd-doc-blocks-pop__item--more",
-							"aria-label": `查看全部 ${t.blocks.length} 个分块`,
-							onClick: C((e) => Gi(t.docPath), ["stop"])
-						}, "+" + v(gr(t)) + " 更多分块…", 9, Yt)) : r("", !0)])], 2)) : r("", !0)
 					], 46, Bt))), 128)),
 					q.value && Q.value && !mi.value ? (h(), i("button", {
 						key: 1,
@@ -3646,7 +3570,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 					class: "pd-search-hit",
 					onClick: (e) => Rn(t),
 					onMouseenter: (e) => Mn.value = n
-				}, [a("span", mn, [a("span", hn, v(t.title), 1), a("span", gn, v(t.kind === "title" ? "标题" : t.kind === "path" ? "路径" : t.kind === "heading" ? "分块" : "正文"), 1)]), a("span", _n, [(h(!0), i(e, null, _(Vn(t), (t, n) => (h(), i(e, { key: n }, [t.mark ? (h(), i("mark", vn, v(t.text), 1)) : (h(), i(e, { key: 1 }, [o(v(t.text), 1)], 64))], 64))), 128))])], 40, pn)], 2))), 128))])) : (h(), i("p", un, "输入关键词开始搜索"))]),
+				}, [a("span", mn, [a("span", hn, v(t.title), 1), a("span", gn, v(t.kind === "title" ? "标题" : t.kind === "path" ? "路径" : "正文"), 1)]), a("span", _n, [(h(!0), i(e, null, _(Vn(t), (t, n) => (h(), i(e, { key: n }, [t.mark ? (h(), i("mark", vn, v(t.text), 1)) : (h(), i(e, { key: 1 }, [o(v(t.text), 1)], 64))], 64))), 128))])], 40, pn)], 2))), 128))])) : (h(), i("p", un, "输入关键词开始搜索"))]),
 				a("div", yn, " 共 " + v(Fn.value.length) + " 条结果 · " + v(Pn.value.length) + " 篇文档 ", 1)
 			])])) : r("", !0),
 			s(y(w), {
