@@ -39,6 +39,17 @@ export default defineConfig({
         replacement: stub('PanelIcon.ts'),
       },
       { find: /^@echo-agent\/panel$/, replacement: stub('panel.ts') },
+      // vendored 渲染器（`vendor/prodoc-renderer/index.js`）自身也 import 这两组
+      // ui-frame 模块：冒烟测试要真挂载它，就得给出解析目标。
+      {
+        find: /^@echolab-auto\/ui-frame\/doc$/,
+        replacement: stub('ui-frame-doc.ts'),
+      },
+      { find: /^@echolab-auto\/ui-frame$/, replacement: stub('ui-frame.ts') },
+      {
+        find: /^@echolab-auto\/ui-frame\/dist\/style\.css$/,
+        replacement: stub('ui-frame-style.css'),
+      },
       {
         find: /^@echolab-auto\/ui-frame\/components\/NeumorphismButton$/,
         replacement: stub('NeumorphismButton.ts'),

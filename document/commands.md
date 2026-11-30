@@ -2,7 +2,6 @@
 prodoc: true
 id: commands
 title: 命令契约
-group: 接口契约
 link: ["events | 事件协议", "config | 配置与沙箱"]
 ---
 

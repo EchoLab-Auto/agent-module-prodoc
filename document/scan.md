@@ -2,7 +2,6 @@
 prodoc: true
 id: scan
 title: 扫描与上限
-group: 实现
 ---
 
 # 扫描与上限

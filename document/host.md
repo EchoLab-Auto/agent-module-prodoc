@@ -2,7 +2,6 @@
 prodoc: true
 id: host
 title: 宿主接线
-group: 交付
 ---
 
 # 宿主接线

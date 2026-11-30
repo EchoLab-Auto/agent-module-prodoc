@@ -105,9 +105,6 @@ function be(e, t, n) {
 function xe(e, t) {
 	return be(e, "link", t.length > 0 ? `link: [${t.map(ye).join(", ")}]` : null);
 }
-function Se(e, t) {
-	return be(e, "group", t === null ? null : `group: ${ye(t)}`);
-}
 function Ce(e, t) {
 	let n = Object.entries(t).filter((e) => (e[0] === "x" || e[0] === "y") && typeof e[1] == "number" && Number.isFinite(e[1]));
 	if (n.length === 0) return e;
@@ -599,8 +596,7 @@ var Ee = /* @__PURE__ */ new Set([
 	"y",
 	"w",
 	"h",
-	"link",
-	"group"
+	"link"
 ]);
 function F(e) {
 	return typeof e == "number" && Number.isFinite(e) ? e : void 0;
@@ -631,45 +627,6 @@ function ke(e) {
 		t += ` | ${n}>${r}`;
 	}
 	return t;
-}
-var R = /^(.*)\s*@\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
-function Ae(e) {
-	let t = e.match(R);
-	return !t || !t[1].trim() ? { name: e.trim() } : {
-		name: t[1].trim(),
-		geo: {
-			x: Number(t[2]),
-			y: Number(t[3]),
-			w: Number(t[4]),
-			h: Number(t[5])
-		}
-	};
-}
-function je(e) {
-	let { name: t, x: n, y: r, w: i, h: a } = e;
-	return [
-		n,
-		r,
-		i,
-		a
-	].every((e) => typeof e == "number" && Number.isFinite(e)) ? `${t} @ ${n}, ${r}, ${i}, ${a}` : t;
-}
-function Me(e, t) {
-	if (t) return { ...t };
-	if (e.length === 0) return {
-		x: 0,
-		y: 0,
-		w: 0,
-		h: 0
-	};
-	let n = Infinity, r = Infinity, i = -Infinity, a = -Infinity;
-	for (let t of e) n = Math.min(n, t.x), r = Math.min(r, t.y), i = Math.max(i, t.x + t.w), a = Math.max(a, t.y + t.h);
-	return {
-		x: n - 24,
-		y: r - 34,
-		w: i - n + 48,
-		h: a - r + 34 + 24
-	};
 }
 function Ne(e) {
 	let t = null;
@@ -758,19 +715,10 @@ function Ve(e) {
 			h: f,
 			attrs: p
 		};
-		if (i.set(c, {
+		i.set(c, {
 			rawX: F(t.x),
 			rawY: F(t.y)
-		}), t.group !== void 0) {
-			let e = (Array.isArray(t.group) ? t.group : [t.group]).map((e) => typeof e == "string" ? e : typeof e == "number" ? String(e) : "").filter((e) => e.trim() !== "");
-			if (e.length > 1 && n.push(`文档 "${c}" 声明了多个 group，仅取第一个 "${Ae(e[0]).name || e[0]}"`), e.length > 0) {
-				let { name: t, geo: n } = Ae(e[0]);
-				t && a.set(c, {
-					name: t,
-					geo: n
-				});
-			}
-		}
+		});
 		r.has(c) && n.push(`重复 id "${c}"：${r.get(c).docPath} 被 ${o} 覆盖`), r.set(c, m);
 	}
 	let o = [...r.values()], s = new Map(o.map((e) => [e.docPath, e])), c = [], l = /* @__PURE__ */ new Set();
@@ -822,23 +770,9 @@ function Ve(e) {
 	let p = ze(o, c, n);
 	for (let e of o) e.depth = p.get(e.id) ?? 0;
 	Be(o, c, p, i);
-	let m = /* @__PURE__ */ new Map();
-	for (let e of o) {
-		let t = a.get(e.id);
-		if (!t) continue;
-		let r = m.get(t.name);
-		r || (r = { members: [] }, m.set(t.name, r)), r.members.push(e), t.geo && (r.geo ? (r.geo.x !== t.geo.x || r.geo.y !== t.geo.y || r.geo.w !== t.geo.w || r.geo.h !== t.geo.h) && n.push(`组 "${t.name}" 的显式几何被多个成员声明且不一致，取 ${r.holder} 的声明`) : (r.geo = t.geo, r.holder = e.docPath));
-	}
 	return {
 		boxes: o,
 		relations: c,
-		groups: [...m.entries()].map(([e, t]) => ({
-			name: e,
-			members: t.members.map((e) => e.id),
-			...Me(t.members, t.geo),
-			explicit: t.geo !== void 0,
-			holder: t.holder ?? t.members[0].docPath
-		})),
 		warnings: [...new Set(n)]
 	};
 }
@@ -1226,59 +1160,6 @@ function it(e, t, n) {
 function at(e, t) {
 	if (e !== "doc") return t.get(e)?.badge ?? e;
 }
-var ot = "\0group:";
-function st(e) {
-	return `${ot}${e}`;
-}
-function ct(e, t) {
-	let n = /* @__PURE__ */ new Map(), r = [], i = [];
-	for (let a of e.groups) {
-		if (!t.has(a.name) || a.members.length === 0) {
-			i.push(a);
-			continue;
-		}
-		let e = st(a.name);
-		r.push({
-			id: e,
-			name: a.name,
-			x: a.x,
-			y: a.y,
-			w: a.w,
-			h: a.h,
-			memberIds: [...a.members],
-			memberCount: a.members.length,
-			title: `${a.name}（${a.members.length} 篇）`
-		});
-		for (let t of a.members) n.set(t, e);
-	}
-	if (r.length === 0) return {
-		boxes: [...e.boxes],
-		groupNodes: [],
-		relations: [...e.relations],
-		expandedGroups: i,
-		redirect: n
-	};
-	let a = new Set(n.keys()), o = e.boxes.filter((e) => !a.has(e.id)), s = [], c = /* @__PURE__ */ new Set();
-	for (let t of e.relations) {
-		let e = n.get(t.from) ?? t.from, r = n.get(t.to) ?? t.to;
-		if (e === r) continue;
-		let i = `${e}->${r}`;
-		c.has(i) || (c.add(i), s.push({
-			...t,
-			id: i,
-			from: e,
-			to: r,
-			label: t.label
-		}));
-	}
-	return {
-		boxes: o,
-		groupNodes: r,
-		relations: s,
-		expandedGroups: i,
-		redirect: n
-	};
-}
 var lt = {
 	title: 1e3,
 	path: 400,
@@ -1399,7 +1280,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 	"onClick",
 	"onDblclick",
 	"onKeydown"
-], Rt = { class: "pd-group-node__name" }, zt = { class: "pd-group-node__count" }, Bt = [
+], Bt = [
 	"aria-label",
 	"onPointerdown",
 	"onClick",
@@ -1454,7 +1335,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 		plugins: {},
 		edgeRouter: {},
 		nodeRenderers: {},
-		collapsedGroups: {},
 		maxDepth: {}
 	},
 	emits: ["navigate", "save"],
@@ -1605,7 +1485,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 		}), z = t(() => {
 			// 深度窗口（本地补丁 2026-11-depth-window）。
 			//
-			// 布局只对**留下来的**框算（过滤发生在 `Ve` 之后、`ct` 折叠之前），
+			// 布局只对**留下来的**框算（过滤发生在 `Ve` 之后），
 			// 所以隐藏深层等于真的少算节点，图会重新紧凑——不是把框藏起来留空洞。
 			// `depth` 由 `Ve` 按 SCC 归约后的最长路径算好，与「层级」含义一致。
 			let e = zRaw.value, limit = O.maxDepth;
@@ -1625,37 +1505,9 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 				...e,
 				hiddenTail,
 				boxes: e.boxes.filter((box) => keep.has(box.id)),
-				relations: e.relations.filter((r) => keep.has(r.from) && keep.has(r.to)),
-				// 成员被隐藏的组：**保留**显式几何（作者手写的区域），非显式的
-				// 由 `fr` 按剩余成员重算。
-				groups: e.groups.map((g) => ({
-					...g,
-					members: g.members.filter((m) => keep.has(m))
-				})).filter((g) => g.members.length > 0)
+				relations: e.relations.filter((r) => keep.has(r.from) && keep.has(r.to))
 			};
-		}), B = (e) => e.nodeType ?? "doc", We = (e) => at(B(e), Be.value.nodeTypes), Ge = (e) => O.nodeRenderers?.[B(e)], V = g(new Set(O.collapsedGroups ?? [])), Ke = t(() => ct({
-			boxes: z.value.boxes,
-			relations: z.value.relations,
-			groups: z.value.groups
-		}, V.value));
-		function qe(e) {
-			let t = new Set(V.value);
-			t.has(e) ? t.delete(e) : t.add(e), V.value = t;
-		}
-		function Je() {
-			if (V.value.size > 0) {
-				V.value = /* @__PURE__ */ new Set();
-				return;
-			}
-			V.value = new Set(z.value.groups.map((e) => e.name));
-		}
-		function Ye(e) {
-			let t = sr.value.get(e)?.memberIds[0];
-			if (t) {
-				let e = z.value.boxes.find((e) => e.id === t);
-				e && Gi(e.docPath);
-			}
-		}
+		}), B = (e) => e.nodeType ?? "doc", We = (e) => at(B(e), Be.value.nodeTypes), Ge = (e) => O.nodeRenderers?.[B(e)];
 		let Xe = t(() => Object.fromEntries(Object.entries(O.files).map(([e, t]) => [e, ge(t).body])));
 		b(() => z.value.warnings, (e) => e.forEach((e) => console.warn("[ProDoc]", e)), { immediate: !0 });
 		let Ze = g({
@@ -1836,7 +1688,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 		}), U = g(null), Yn = g(null), Xn = t(() => {
 			let e = 0, t = 0;
 			for (let n of K.value) e = Math.max(e, n.x + n.w + 48), t = Math.max(t, n.y + n.h + 48);
-			for (let n of fr.value) e = Math.max(e, n.x + n.w + 48), t = Math.max(t, n.y + n.h + 48);
 			return {
 				w: Math.max(e, 640),
 				h: Math.max(t, 480)
@@ -1844,7 +1695,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 		}), Zn = t(() => {
 			let e = Infinity, t = Infinity, n = -Infinity, r = -Infinity;
 			for (let i of K.value) e = Math.min(e, i.x), t = Math.min(t, i.y), n = Math.max(n, i.x + i.w), r = Math.max(r, i.y + i.h);
-			for (let i of fr.value) e = Math.min(e, i.x), t = Math.min(t, i.y), n = Math.max(n, i.x + i.w), r = Math.max(r, i.y + i.h);
 			return Number.isFinite(e) ? {
 				x: e - 48,
 				y: t - 48,
@@ -1939,106 +1789,18 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 			let e = /* @__PURE__ */ new Set([W.value]);
 			for (let t of z.value.relations) t.from === W.value && e.add(t.to), t.to === W.value && e.add(t.from);
 			return e;
-		}), nr = (e) => W.value !== null && !tr.value.has(e), rr = (e) => W.value !== null && (e.fromId === W.value || e.toId === W.value), ir = (e) => W.value !== null && !rr(e), G = g(null), ar = g(null), K = t(() => {
-			let e = V.value.size > 0 ? Ke.value : null, t = (e ? e.boxes : z.value.boxes).map((e) => {
-				let t = G.value?.get(e.id);
-				return t ? {
-					...e,
-					x: t.x,
-					y: t.y
-				} : e;
-			});
-			if (!e || e.groupNodes.length === 0) return t;
-			let n = e.groupNodes.map((e) => {
-				let t = G.value?.get(e.id);
-				return {
-					id: e.id,
-					title: e.title,
-					docPath: "",
-					depth: 0,
-					x: t?.x ?? e.x,
-					y: t?.y ?? e.y,
-					w: e.w,
-					h: e.h,
-					attrs: {
-						type: "group",
-						memberCount: e.memberCount
-					}
-				};
-			});
-			return [...t, ...n];
-		}), or = t(() => Ke.value.groupNodes.map((e) => {
+		}), nr = (e) => W.value !== null && !tr.value.has(e), rr = (e) => W.value !== null && (e.fromId === W.value || e.toId === W.value), ir = (e) => W.value !== null && !rr(e), G = g(null), ar = g(null), K = t(() => z.value.boxes.map((e) => {
 			let t = G.value?.get(e.id);
 			return t ? {
 				...e,
 				x: t.x,
 				y: t.y
 			} : e;
-		})), sr = t(() => {
-			let e = /* @__PURE__ */ new Map();
-			for (let t of Ke.value.groupNodes) e.set(t.id, t);
-			return e;
-		}), cr = t(() => V.value.size > 0 ? Ke.value.relations : z.value.relations), lr = t(() => V.value.size > 0 ? ur(Ke.value.expandedGroups, Ke.value.boxes) : fr.value);
-		function ur(e, t) {
-			let n = new Map(t.map((e) => [e.id, e]));
-			return e.map((e) => {
-				if (e.explicit) return e;
-				let t = e.members.map((e) => n.get(e)).filter((e) => e !== void 0);
-				return t.length === 0 ? e : {
-					...e,
-					...Me(t)
-				};
-			});
-		}
+		})), cr = t(() => z.value.relations);
 		function dr(e, t) {
 			let n = new Map(G.value ?? []);
 			n.set(e, t), G.value = n, layoutSavedFlag.value = false;
 		}
-		let fr = t(() => {
-			let e = ki.value, t = Ai.value;
-			return z.value.groups.map((n) => {
-				if (t && t.moved && t.name === n.name) return {
-					...n,
-					x: t.baseRegion.x,
-					y: t.baseRegion.y,
-					w: t.curW,
-					h: t.curH
-				};
-				if (n.explicit) return e && e.moved && e.name === n.name ? {
-					...n,
-					x: e.baseRegion.x + e.dx,
-					y: e.baseRegion.y + e.dy
-				} : n;
-				let r = n.members.map((e) => K.value.find((t) => t.id === e)).filter((e) => !!e);
-				return {
-					...n,
-					...Me(r)
-				};
-			});
-		}), looseGroups = t(() => {
-			// 组框会不会「误伤」（本地补丁 2026-11-group-loose）。
-			//
-			// 组区域 = 成员包围盒 + 内边距（`Me`），而这个矩形是**布局之后**才算的
-			// ——布局求解器 `b(boxes, relations)` 根本不知道有组，所以「只框住成员」
-			// 不是不变量，只是成员恰好聚在一起时的巧合。跨两层的组必然盖住中间层。
-			//
-			// 判据取「非成员框的**中心**落在组区域内」：内边距只有 24/34px，用矩形
-			// 相交会把紧贴的邻居全算成侵入（那样几乎每组都要降级）。
-			let out = /* @__PURE__ */ new Set();
-			if (V.value.size > 0) return out; // 折叠态：组成员不渲染，画布上不存在交错
-			for (let g of fr.value) {
-				let members = new Set(g.members ?? []);
-				for (let box of K.value) {
-					if (members.has(box.id)) continue;
-					let cx = box.x + box.w / 2, cy = box.y + box.h / 2;
-					if (cx >= g.x && cx <= g.x + g.w && cy >= g.y && cy <= g.y + g.h) {
-						out.add(g.name);
-						break;
-					}
-				}
-			}
-			return out;
-		}), pr = (e) => W.value !== null && !e.members.some((e) => tr.value.has(e));
 		function mr() {
 			if (G.value) {
 				if (layoutSavedFlag.value) return;
@@ -2479,9 +2241,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 			for (let e of [
 				jr,
 				X,
-				$,
-				ki,
-				Ai
+				$
 			]) {
 				let t = e.value?.raf;
 				t && cancelAnimationFrame(t);
@@ -2641,190 +2401,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 			if (n === void 0) return;
 			let r = L(), i = ve(n).filter((t) => Di(Oe(t).ref) !== e.toId);
 			wr(t.docPath, xe(n, i)), R(r), Z.value = null;
-		}
-		let ki = g(null), Ai = g(null);
-		function ji(e, t) {
-			if (!q.value || e.button !== 0) return;
-			e.preventDefault();
-			let n = fr.value.find((e) => e.name === t.name);
-			if (!n) return;
-			let r = /* @__PURE__ */ new Map();
-			for (let e of t.members) {
-				let t = K.value.find((t) => t.id === e);
-				t && r.set(e, {
-					x: t.x,
-					y: t.y
-				});
-			}
-			ki.value = {
-				name: t.name,
-				startClientX: e.clientX,
-				startClientY: e.clientY,
-				lastClientX: e.clientX,
-				lastClientY: e.clientY,
-				scale: Ar(e.clientX, e.clientY).scale,
-				basePositions: r,
-				baseRegion: {
-					x: n.x,
-					y: n.y,
-					w: n.w,
-					h: n.h
-				},
-				dx: 0,
-				dy: 0,
-				moved: !1,
-				raf: 0,
-				panX: 0,
-				panY: 0,
-				before: L()
-			}, k({
-				move: Mi,
-				end: Pi
-			}), W.value = null;
-		}
-		function Mi(e) {
-			let t = ki.value;
-			t && (t.lastClientX = e.clientX, t.lastClientY = e.clientY, t.raf ||= requestAnimationFrame(Ni));
-		}
-		function Ni() {
-			let e = ki.value;
-			if (!e) return;
-			e.raf = 0;
-			let t = Mr(e.lastClientX, e.lastClientY, e.scale);
-			e.panX += t.px, e.panY += t.py;
-			let n = Math.round((e.lastClientX - e.startClientX) / e.scale + e.panX), r = Math.round((e.lastClientY - e.startClientY) / e.scale + e.panY);
-			if (!e.moved && Math.hypot(n, r) < 3) return;
-			let i = [...K.value.filter((t) => !e.basePositions.has(t.id)), ...fr.value.filter((t) => t.name !== e.name)], a = Lr({
-				x: e.baseRegion.x + n,
-				y: e.baseRegion.y + r,
-				w: e.baseRegion.w,
-				h: e.baseRegion.h
-			}, i, e.scale, Pr), o = n + (a.dx ?? 0), s = r + (a.dy ?? 0);
-			ki.value = {
-				...e,
-				dx: o,
-				dy: s,
-				moved: !0
-			};
-			for (let [t, n] of e.basePositions) dr(t, {
-				x: n.x + o,
-				y: n.y + s
-			});
-			Nr.value = a.dx !== void 0 || a.dy !== void 0 ? Rr({
-				x: e.baseRegion.x + o,
-				y: e.baseRegion.y + s,
-				w: e.baseRegion.w,
-				h: e.baseRegion.h
-			}, i, Pr) : [];
-		}
-		function Pi() {
-			A({
-				move: Mi,
-				end: Pi
-			});
-			let e = ki.value;
-			if (ki.value = null, Nr.value = [], !e || (e.raf && cancelAnimationFrame(e.raf), !e.moved)) return;
-			let t = z.value.groups.find((t) => t.name === e.name);
-			if (t) {
-				for (let n of t.members) {
-					let t = z.value.boxes.find((e) => e.id === n), r = e.basePositions.get(n);
-					if (!t || !r) continue;
-					let i = Cr(t.docPath);
-					i !== void 0 && wr(t.docPath, Ce(i, {
-						x: r.x + e.dx,
-						y: r.y + e.dy
-					}));
-				}
-				if (t.explicit) {
-					let n = Cr(t.holder);
-					n !== void 0 && wr(t.holder, Se(n, je({
-						name: t.name,
-						x: e.baseRegion.x + e.dx,
-						y: e.baseRegion.y + e.dy,
-						w: e.baseRegion.w,
-						h: e.baseRegion.h
-					})));
-				}
-				R(e.before);
-			}
-		}
-		function Fi(e, t) {
-			if (!q.value || e.button !== 0) return;
-			e.preventDefault();
-			let n = fr.value.find((e) => e.name === t.name);
-			if (!n) return;
-			let r = t.members.map((e) => K.value.find((t) => t.id === e)).filter((e) => !!e), i = Math.max(...r.map((e) => e.x + e.w)), a = Math.max(...r.map((e) => e.y + e.h));
-			Ai.value = {
-				name: t.name,
-				startClientX: e.clientX,
-				startClientY: e.clientY,
-				lastClientX: e.clientX,
-				lastClientY: e.clientY,
-				scale: Ar(e.clientX, e.clientY).scale,
-				baseRegion: {
-					x: n.x,
-					y: n.y,
-					w: n.w,
-					h: n.h
-				},
-				memberIds: new Set(t.members),
-				minW: Math.max(48, i - n.x + 24),
-				minH: Math.max(48, a - n.y + 24),
-				curW: n.w,
-				curH: n.h,
-				moved: !1,
-				raf: 0,
-				before: L()
-			}, k({
-				move: Ii,
-				end: Ri
-			}), W.value = null;
-		}
-		function Ii(e) {
-			let t = Ai.value;
-			t && (t.lastClientX = e.clientX, t.lastClientY = e.clientY, t.raf ||= requestAnimationFrame(Li));
-		}
-		function Li() {
-			let e = Ai.value;
-			if (!e) return;
-			e.raf = 0;
-			let t = (e.lastClientX - e.startClientX) / e.scale, n = (e.lastClientY - e.startClientY) / e.scale;
-			if (!e.moved && Math.hypot(t, n) < 3) return;
-			let r = Math.round(e.baseRegion.w + t), i = Math.round(e.baseRegion.h + n), a = [...K.value.filter((t) => !e.memberIds.has(t.id)), ...fr.value.filter((t) => t.name !== e.name)], o = Lr({
-				x: e.baseRegion.x,
-				y: e.baseRegion.y,
-				w: r,
-				h: i
-			}, a, e.scale, Fr), s = Math.max(e.minW, Math.round(r + (o.dx ?? 0))), c = Math.max(e.minH, Math.round(i + (o.dy ?? 0)));
-			Ai.value = {
-				...e,
-				curW: s,
-				curH: c,
-				moved: !0
-			}, Nr.value = o.dx !== void 0 || o.dy !== void 0 ? Rr({
-				x: e.baseRegion.x,
-				y: e.baseRegion.y,
-				w: s,
-				h: c
-			}, a, Fr) : [];
-		}
-		function Ri() {
-			A({
-				move: Ii,
-				end: Ri
-			});
-			let e = Ai.value;
-			if (Ai.value = null, Nr.value = [], !e || (e.raf && cancelAnimationFrame(e.raf), !e.moved)) return;
-			let t = z.value.groups.find((t) => t.name === e.name);
-			if (!t) return;
-			let n = Cr(t.holder);
-			n !== void 0 && (wr(t.holder, Se(n, je({
-				name: t.name,
-				x: e.baseRegion.x,
-				y: e.baseRegion.y,
-				w: e.curW,
-				h: e.curH
-			}))), R(e.before));
 		}
 		function zi(e) {
 			if (N.value.has(e.docPath)) {
@@ -3088,12 +2664,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 						title: "把这些坐标写回各文件参数区",
 						onClick: saveRelayout
 					}, "💾 保存布局", -2)) : r("", !0),
-					z.value.groups.length ? (h(), i("button", {
-						key: 2,
-						class: "pd-back-btn",
-						title: V.value.size ? "展开全部分组" : "折叠全部分组",
-						onClick: Je
-					}, v(V.value.size ? "⊞ 展开分组" : "⊟ 折叠分组"), 9, wt)) : r("", !0)
 				], 64)),
 				a("button", {
 					class: "pd-back-btn pd-search-btn",
@@ -3173,7 +2743,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 					ref_key: "stageEl",
 					ref: kr,
 					class: d(["pd-graph-stage", {
-						"pd-graph-stage--dragging": jr.value?.moved || X.value || $.value || ki.value?.moved || Ai.value?.moved,
+						"pd-graph-stage--dragging": jr.value?.moved || X.value || $.value,
 						"pd-graph-stage--editing": q.value,
 						"pd-graph-stage--tool-link": q.value && J.value === "link",
 						"pd-graph-stage--tool-node": q.value && J.value === "node"
@@ -3198,36 +2768,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 						Z.value = null;
 					}
 				}, [
-					(h(!0), i(e, null, _(lr.value, (e) => (h(), i("div", {
-						key: "group-" + e.name,
-						class: d(["pd-doc-group", { "pd-dim": pr(e), "pd-doc-group--loose": looseGroups.value.has(e.name) }]),
-						style: f({
-							left: `${e.x}px`,
-							top: `${e.y}px`,
-							width: `${e.w}px`,
-							height: `${e.h}px`
-						})
-					}, [a("span", {
-						class: "pd-doc-group__label",
-						title: q.value ? `拖动移动整组「${e.name}」；点击折叠` : `点击折叠「${e.name}」`,
-						role: "button",
-						tabindex: "0",
-						"data-nm-no-pan": "",
-						onPointerdown: (t) => ji(t, e),
-						onClick: C((t) => qe(e.name), ["stop"]),
-						onKeydown: [S(C((t) => qe(e.name), ["stop", "prevent"]), ["enter"]), S(C((t) => qe(e.name), ["stop", "prevent"]), ["space"])]
-					}, [o(v(e.name) + " ", 1), u[20] ||= a("span", {
-						class: "pd-doc-group__collapse",
-						"aria-hidden": "true"
-					}, "⊟", -1)], 40, kt), q.value ? (h(), i("button", {
-						key: 0,
-						type: "button",
-						class: "pd-doc-group__resize",
-						"aria-label": `调整组「${e.name}」的区域尺寸`,
-						title: "拖动调整区域尺寸",
-						"data-nm-no-pan": "",
-						onPointerdown: C((t) => Fi(t, e), ["stop"])
-					}, null, 40, At)) : r("", !0)], 6))), 128)),
 					lt.value.length || oi.value ? (h(), i("svg", {
 						key: 0,
 						class: "pd-relation-layer",
@@ -3292,27 +2832,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 							y2: e.axis === "x" ? e.end : e.pos
 						}, null, 8, It))), 128))
 					], 8, jt)) : r("", !0),
-					(h(!0), i(e, null, _(or.value, (e) => (h(), i("button", {
-						key: e.id,
-						type: "button",
-						class: "pd-group-node",
-						style: f({
-							left: `${e.x}px`,
-							top: `${e.y}px`,
-							width: `${e.w}px`,
-							height: `${e.h}px`
-						}),
-						"aria-label": `展开分组 ${e.name}（${e.memberCount} 篇文档）`,
-						title: `${e.name}（${e.memberCount} 篇）— 点击展开`,
-						"data-nm-no-pan": "",
-						onClick: C((t) => qe(e.name), ["stop"]),
-						onDblclick: C((t) => Ye(e.id), ["stop"]),
-						onKeydown: S(C((t) => qe(e.name), ["stop", "prevent"]), ["enter"])
-					}, [
-						a("span", Rt, v(e.name), 1),
-						a("span", zt, v(e.memberCount) + " 篇", 1),
-						u[22] ||= a("span", { class: "pd-group-node__hint" }, "⊞ 点击展开", -1)
-					], 44, Lt))), 128)),
 					(h(!0), i(e, null, _(st.value, (t) => (h(), i("div", {
 						key: t.id,
 						class: d(["pd-doc-box", [`pd-doc-box--d${Math.min(t.depth, 3)}`, {

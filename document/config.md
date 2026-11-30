@@ -2,7 +2,6 @@
 prodoc: true
 id: config
 title: 配置与沙箱
-group: 接口契约
 ---
 
 # 配置与沙箱

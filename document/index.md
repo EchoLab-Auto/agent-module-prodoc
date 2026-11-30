@@ -45,7 +45,7 @@ graph LR
 
 ## 图模型一句话
 
-目录即图、文件即框、`link` 即连线。框的属性（id / 标题 / 坐标 / 分组）写在文件最前方的
+目录即图、文件即框、`link` 即连线。框的属性（id / 标题 / 坐标）写在文件最前方的
 框架参数区；文档群靠参数区里的 `prodoc: true` 自动识别。完整格式规范见本 crate 贡献的技能
 `prodoc-format`（`crates/agent-module-prodoc/skills/prodoc-format/SKILL.md`）。
 
@@ -56,7 +56,7 @@ graph LR
 | 接口契约 | [命令契约](./commands.md) | 七个命令、八条事件、配置与沙箱 |
 | 实现拆解 | [代码结构](./impl.md) | 扫描、写盘、检查三个纯逻辑单元 |
 | 交付与集成 | [交付形态](./deliver.md) | 面板 bundle、技能、宿主接线、开发测试 |
-| 图渲染 | [图渲染规则与可用元素](./render.md) | 图上三种元素（框/连线/分组）与绘制规则 |
+| 图渲染 | [图渲染规则与可用元素](./render.md) | 图上两种元素（框/连线）与绘制规则 |
 
 ## 与 ProDoc CLI 的刻意差异
 

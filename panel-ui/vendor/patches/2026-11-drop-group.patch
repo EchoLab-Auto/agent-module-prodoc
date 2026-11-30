@@ -1,0 +1,883 @@
+diff --git a/panel-ui/vendor/prodoc-core/pure.js b/panel-ui/vendor/prodoc-core/pure.js
+index 954c024..639c923 100644
+--- a/panel-ui/vendor/prodoc-core/pure.js
++++ b/panel-ui/vendor/prodoc-core/pure.js
+@@ -1,2 +1,2 @@
+-import { A as e, B as t, C as n, D as r, E as i, F as a, H as o, I as s, L as c, M as l, N as u, O as d, P as f, R as p, S as m, T as h, U as g, V as _, W as v, _ as y, a as b, b as x, c as S, d as C, f as w, g as T, h as E, i as D, j as O, k, l as A, m as j, n as M, o as N, p as P, r as F, s as I, t as L, u as R, v as z, w as B, x as V, y as H, z as U } from "./search-AsFgefFm.js";
+-export { B as BOX_DEFAULT_H, h as BOX_DEFAULT_W, A as DEFAULT_NODE_TYPE, T as DEFAULT_ROUTER, i as GROUP_LABEL_H, D as GROUP_NODE_PREFIX, r as GROUP_PAD, d as MAX_BLOCK_SLOTS, R as applyNodeTypes, U as asRefs, y as autoSides, z as avoidRouter, C as badgeOf, H as bezierRouter, k as buildDocGraph, e as buildGroupEntry, O as buildLinkEntry, x as builtinRouters, b as collapseGroups, l as computeGroupRegion, s as computeLayeredLayout, c as computeLayers, L as createSearchIndex, w as definePlugin, M as groupHitsByDoc, N as groupNodeAsLayoutNode, I as groupNodeId, S as isGroupNodeId, p as merge3, P as mergePlugins, j as nodeTypeOf, V as orthogonalRouter, t as parseFrameBlock, u as parseGroupEntry, f as parseLinkEntry, _ as readFrameLinks, m as resolveRouter, F as searchDocs, n as sideAnchor, a as slugify, E as validatePlugins, o as writeFrameGroup, g as writeFrameLinks, v as writeFramePosition };
++import { B as t, C as n, F as a, I as s, L as c, O as d, P as f, R as p, S as m, T as h, U as g, V as _, W as v, _ as y, b as x, d as C, f as w, g as T, h as E, j as O, k as k, l as A, m as j, n as M, p as P, r as F, t as L, u as R, v as z, w as B, x as V, y as H, z as U } from "./search-AsFgefFm.js"; "./search-AsFgefFm.js"; "./search-AsFgefFm.js";
++export { B as BOX_DEFAULT_H, h as BOX_DEFAULT_W, A as DEFAULT_NODE_TYPE, T as DEFAULT_ROUTER, d as MAX_BLOCK_SLOTS, R as applyNodeTypes, U as asRefs, y as autoSides, z as avoidRouter, C as badgeOf, H as bezierRouter, k as buildDocGraph, O as buildLinkEntry, x as builtinRouters, s as computeLayeredLayout, c as computeLayers, L as createSearchIndex, w as definePlugin, M as hitsByDoc, p as merge3, P as mergePlugins, j as nodeTypeOf, V as orthogonalRouter, t as parseFrameBlock, f as parseLinkEntry, _ as readFrameLinks, m as resolveRouter, F as searchDocs, n as sideAnchor, a as slugify, E as validatePlugins, g as writeFrameLinks, v as writeFramePosition };
+diff --git a/panel-ui/vendor/prodoc-core/search-AsFgefFm.js b/panel-ui/vendor/prodoc-core/search-AsFgefFm.js
+index 2552f4c..7909fcf 100644
+--- a/panel-ui/vendor/prodoc-core/search-AsFgefFm.js
++++ b/panel-ui/vendor/prodoc-core/search-AsFgefFm.js
+@@ -84,9 +84,6 @@ function o(e, t, r) {
+ function s(e, t) {
+ 	return o(e, "link", t.length > 0 ? `link: [${t.map(a).join(", ")}]` : null);
+ }
+-function c(e, t) {
+-	return o(e, "group", t === null ? null : `group: ${a(t)}`);
+-}
+ function l(e, t) {
+ 	let r = Object.entries(t).filter((e) => (e[0] === "x" || e[0] === "y") && typeof e[1] == "number" && Number.isFinite(e[1]));
+ 	if (r.length === 0) return e;
+@@ -681,15 +678,14 @@ function b(e, t, n = {}, r) {
+ }
+ //#endregion
+ //#region src/graph.ts
+-var x = 220, S = 96, C = 6, w = 24, T = 34, E = /* @__PURE__ */ new Set([
++var x = 220, S = 96, C = 6, E = /* @__PURE__ */ new Set([
+ 	"id",
+ 	"title",
+ 	"x",
+ 	"y",
+ 	"w",
+ 	"h",
+-	"link",
+-	"group"
++	"link"
+ ]);
+ function D(e) {
+ 	return typeof e == "number" && Number.isFinite(e) ? e : void 0;
+@@ -721,45 +717,6 @@ function j(e) {
+ 	}
+ 	return t;
+ }
+-var M = /^(.*)\s*@\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
+-function N(e) {
+-	let t = e.match(M);
+-	return !t || !t[1].trim() ? { name: e.trim() } : {
+-		name: t[1].trim(),
+-		geo: {
+-			x: Number(t[2]),
+-			y: Number(t[3]),
+-			w: Number(t[4]),
+-			h: Number(t[5])
+-		}
+-	};
+-}
+-function P(e) {
+-	let { name: t, x: n, y: r, w: i, h: a } = e;
+-	return [
+-		n,
+-		r,
+-		i,
+-		a
+-	].every((e) => typeof e == "number" && Number.isFinite(e)) ? `${t} @ ${n}, ${r}, ${i}, ${a}` : t;
+-}
+-function F(e, t) {
+-	if (t) return { ...t };
+-	if (e.length === 0) return {
+-		x: 0,
+-		y: 0,
+-		w: 0,
+-		h: 0
+-	};
+-	let n = Infinity, r = Infinity, i = -Infinity, a = -Infinity;
+-	for (let t of e) n = Math.min(n, t.x), r = Math.min(r, t.y), i = Math.max(i, t.x + t.w), a = Math.max(a, t.y + t.h);
+-	return {
+-		x: n - 24,
+-		y: r - 34,
+-		w: i - n + 48,
+-		h: a - r + 34 + 24
+-	};
+-}
+ function I(e) {
+ 	let t = null;
+ 	for (let n of e.split("\n")) {
+@@ -847,19 +804,10 @@ function re(e) {
+ 			h: p,
+ 			attrs: m
+ 		};
+-		if (o.set(l, {
++		o.set(l, {
+ 			rawX: D(t.x),
+ 			rawY: D(t.y)
+-		}), t.group !== void 0) {
+-			let e = (Array.isArray(t.group) ? t.group : [t.group]).map((e) => typeof e == "string" ? e : typeof e == "number" ? String(e) : "").filter((e) => e.trim() !== "");
+-			if (e.length > 1 && i.push(`文档 "${l}" 声明了多个 group，仅取第一个 "${N(e[0]).name || e[0]}"`), e.length > 0) {
+-				let { name: t, geo: n } = N(e[0]);
+-				t && s.set(l, {
+-					name: t,
+-					geo: n
+-				});
+-			}
+-		}
++		});
+ 		a.has(l) && i.push(`重复 id "${l}"：${a.get(l).docPath} 被 ${r} 覆盖`), a.set(l, h);
+ 	}
+ 	let c = [...a.values()], l = new Map(c.map((e) => [e.docPath, e])), u = [], d = /* @__PURE__ */ new Set();
+@@ -912,22 +860,9 @@ function re(e) {
+ 	for (let e of c) e.depth = h.get(e.id) ?? 0;
+ 	ne(c, u, h, o);
+ 	let g = /* @__PURE__ */ new Map();
+-	for (let e of c) {
+-		let t = s.get(e.id);
+-		if (!t) continue;
+-		let n = g.get(t.name);
+-		n || (n = { members: [] }, g.set(t.name, n)), n.members.push(e), t.geo && (n.geo ? (n.geo.x !== t.geo.x || n.geo.y !== t.geo.y || n.geo.w !== t.geo.w || n.geo.h !== t.geo.h) && i.push(`组 "${t.name}" 的显式几何被多个成员声明且不一致，取 ${n.holder} 的声明`) : (n.geo = t.geo, n.holder = e.docPath));
+-	}
+ 	return {
+ 		boxes: c,
+ 		relations: u,
+-		groups: [...g.entries()].map(([e, t]) => ({
+-			name: e,
+-			members: t.members.map((e) => e.id),
+-			...F(t.members, t.geo),
+-			explicit: t.geo !== void 0,
+-			holder: t.holder ?? t.members[0].docPath
+-		})),
+ 		warnings: [...new Set(i)]
+ 	};
+ }
+@@ -1323,73 +1258,6 @@ function ve(e, t) {
+ 	if (e !== "doc") return t.get(e)?.badge ?? e;
+ }
+ //#endregion
+-//#region src/collapse.ts
+-var ye = "\0group:";
+-function be(e) {
+-	return `${ye}${e}`;
+-}
+-function xe(e) {
+-	return e.startsWith(ye);
+-}
+-function Se(e, t) {
+-	let n = /* @__PURE__ */ new Map(), r = [], i = [];
+-	for (let a of e.groups) {
+-		if (!t.has(a.name) || a.members.length === 0) {
+-			i.push(a);
+-			continue;
+-		}
+-		let e = be(a.name);
+-		r.push({
+-			id: e,
+-			name: a.name,
+-			x: a.x,
+-			y: a.y,
+-			w: a.w,
+-			h: a.h,
+-			memberIds: [...a.members],
+-			memberCount: a.members.length,
+-			title: `${a.name}（${a.members.length} 篇）`
+-		});
+-		for (let t of a.members) n.set(t, e);
+-	}
+-	if (r.length === 0) return {
+-		boxes: [...e.boxes],
+-		groupNodes: [],
+-		relations: [...e.relations],
+-		expandedGroups: i,
+-		redirect: n
+-	};
+-	let a = new Set(n.keys()), o = e.boxes.filter((e) => !a.has(e.id)), s = [], c = /* @__PURE__ */ new Set();
+-	for (let t of e.relations) {
+-		let e = n.get(t.from) ?? t.from, r = n.get(t.to) ?? t.to;
+-		if (e === r) continue;
+-		let i = `${e}->${r}`;
+-		c.has(i) || (c.add(i), s.push({
+-			...t,
+-			id: i,
+-			from: e,
+-			to: r,
+-			label: t.label
+-		}));
+-	}
+-	return {
+-		boxes: o,
+-		groupNodes: r,
+-		relations: s,
+-		expandedGroups: i,
+-		redirect: n
+-	};
+-}
+-function Ce(e) {
+-	return {
+-		id: e.id,
+-		w: e.w,
+-		h: e.h,
+-		fixedX: e.x,
+-		fixedY: e.y
+-	};
+-}
+-//#endregion
+ //#region src/search.ts
+ var Q = {
+ 	title: 1e3,
+@@ -1487,5 +1355,5 @@ function Oe(e) {
+ 	return t.map((e) => n.get(e));
+ }
+ //#endregion
+-export { P as A, n as B, H as C, w as D, T as E, z as F, c as H, b as I, g as L, F as M, N, C as O, A as P, h as R, ue as S, x as T, s as U, i as V, l as W, U as _, Se as a, ce as b, xe as c, ve as d, pe as f, le as g, me as h, ye as i, j, re as k, de as l, ge as m, Oe as n, Ce as o, he as p, De as r, be as s, Te as t, _e as u, se as v, S as w, Z as x, K as y, r as z };
++export { n as B, H as C, z as F, b as I, g as L, C as O, A as P, h as R, ue as S, x as T, s as U, i as V, l as W, U as _, ce as b, ve as d, pe as f, le as g, me as h, j, re as k, de as l, ge as m, Oe as n, he as p, De as r, Te as t, _e as u, se as v, S as w, Z as x, K as y, r as z };
+ 
+diff --git a/panel-ui/vendor/prodoc-renderer/index.css b/panel-ui/vendor/prodoc-renderer/index.css
+index df49a72..e2c34cd 100644
+--- a/panel-ui/vendor/prodoc-renderer/index.css
++++ b/panel-ui/vendor/prodoc-renderer/index.css
+@@ -1,8 +1,4 @@
+-.pd-graph-viewer{background:var(--nm-bg-color,#e0e0e0);flex-direction:column;width:100%;height:100vh;display:flex;overflow:hidden}.pd-graph-header{flex-shrink:0;align-items:center;gap:16px;padding:12px 20px;display:flex}.pd-graph-brand{color:var(--nm-text-primary,#333);font-size:17px;font-weight:700}.pd-graph-current{color:var(--nm-text-secondary,#666);text-overflow:ellipsis;white-space:nowrap;font-size:13px;overflow:hidden}.pd-graph-actions{align-items:center;gap:14px;margin-left:auto;display:flex}.pd-back-btn{cursor:pointer;border-radius:var(--nm-border-radius-md,16px);color:var(--nm-text-primary,#333);background:var(--nm-bg-color,#e0e0e0);box-shadow:4px 4px 8px var(--nm-shadow-dark,#0000001f), -4px -4px 8px var(--nm-shadow-light,#ffffffb3);border:none;padding:6px 14px;font-size:13px;transition:transform .2s}.pd-back-btn:hover{transform:translateY(-1px)}.pd-back-btn:disabled{opacity:.45;cursor:default;transform:none}.pd-graph-main{flex:1;min-height:0;position:relative;overflow:hidden}.pd-edit-toolbar{z-index:25;border-radius:var(--nm-border-radius-md,16px);background:var(--nm-bg-color,#e0e0e0);box-shadow:4px 4px 8px var(--nm-shadow-dark,#0000001f), -4px -4px 8px var(--nm-shadow-light,#ffffffb3);gap:6px;padding:6px;display:flex;position:absolute;bottom:68px;left:50%;transform:translate(-50%)}.pd-edit-toolbar__btn{cursor:pointer;color:var(--nm-text-secondary,#666);background:0 0;border:none;border-radius:12px;padding:6px 12px;font-size:12.5px;transition:color .15s,box-shadow .15s}.pd-edit-toolbar__btn:hover{color:var(--nm-text-primary,#333)}.pd-edit-toolbar__btn--active{color:var(--nm-primary-color,#cdfa4e);box-shadow:inset 3px 3px 6px var(--nm-shadow-dark,#0000001f), inset -3px -3px 6px var(--nm-shadow-light,#ffffffb3);font-weight:600}.pd-graph-stage--tool-link .pd-doc-box{cursor:crosshair}.pd-graph-stage--tool-node{cursor:copy}.pd-graph-stage{position:relative}.pd-relation-layer{pointer-events:none;position:absolute;inset:0;overflow:visible}.pd-relation{cursor:default;pointer-events:none}.pd-graph-stage--editing .pd-relation{cursor:pointer;pointer-events:visibleStroke}.pd-graph-stage--editing .pd-doc-box{cursor:grab;box-shadow:0 0 0 1px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 35%, transparent), 6px 6px 12px var(--nm-shadow-dark,#00000026), -6px -6px 12px var(--nm-shadow-light,#ffffffb3)}.pd-graph-stage--editing .pd-back-btn--active{box-shadow:inset 3px 3px 6px var(--nm-shadow-dark,#0000001f), inset -3px -3px 6px var(--nm-shadow-light,#ffffffb3);color:var(--nm-primary-color,#cdfa4e);font-weight:600}.pd-relation-hit{stroke:#0000;stroke-width:14px}.pd-relation path:not(.pd-relation-hit){stroke:var(--nm-text-secondary,#666);stroke-width:2px;stroke-dasharray:7 5;opacity:.72;transition:opacity .2s,stroke .2s}.pd-relation text{fill:var(--nm-text-secondary,#666);text-anchor:middle;paint-order:stroke;stroke:var(--nm-bg-color,#e0e0e0);stroke-width:5px;stroke-linejoin:round;font-size:11px;transition:opacity .2s}.pd-relation.pd-hot path:not(.pd-relation-hit),.pd-relation.pd-selected path:not(.pd-relation-hit){stroke:var(--nm-primary-color,#cdfa4e);opacity:1}.pd-relation.pd-selected path:not(.pd-relation-hit){stroke-width:3px}.pd-relation.pd-dim path,.pd-relation.pd-dim text{opacity:.15}.pd-relation-draft{stroke:var(--nm-primary-color,#cdfa4e);stroke-width:2.5px;stroke-dasharray:7 5;stroke-linecap:round;opacity:.95;filter:drop-shadow(0 0 4px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 55%, transparent));animation:.6s linear infinite pd-relation-march}@keyframes pd-relation-march{to{stroke-dashoffset:-12px}}.pd-guide{stroke:var(--nm-primary-color,#cdfa4e);stroke-width:1px;stroke-dasharray:5 4;opacity:.9}.pd-relation--new path:not(.pd-relation-hit){stroke:var(--nm-primary-color,#cdfa4e);stroke-dasharray:600;stroke-dashoffset:600px;opacity:1;animation:.6s cubic-bezier(.22,1,.36,1) forwards pd-relation-draw}@keyframes pd-relation-draw{to{stroke-dashoffset:0}}.pd-doc-box--link-target{border-color:var(--nm-primary-color,#cdfa4e);animation:1s ease-in-out infinite pd-link-target-pulse}.pd-doc-box--link-invalid{border-style:dashed;border-color:var(--nm-text-placeholder,#999);cursor:not-allowed}@keyframes pd-link-target-pulse{0%,to{box-shadow:0 0 0 3px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 45%, transparent), 6px 6px 12px var(--nm-shadow-dark,#00000026), -6px -6px 12px var(--nm-shadow-light,#ffffffb3)}50%{box-shadow:0 0 0 7px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 18%, transparent), 6px 6px 12px var(--nm-shadow-dark,#00000026), -6px -6px 12px var(--nm-shadow-light,#ffffffb3)}}@media (prefers-reduced-motion:reduce){.pd-relation-draft,.pd-relation--new path:not(.pd-relation-hit),.pd-doc-box--link-target,.pd-doc-box:hover .pd-doc-box__link-handle,.pd-doc-box:focus-within .pd-doc-box__link-handle{animation:none}}.pd-relation-layer--top{z-index:6}.pd-edge-handle{fill:var(--nm-surface-raised,var(--nm-bg-color,#e0e0e0));stroke:var(--nm-primary-color,#cdfa4e);stroke-width:2.5px;pointer-events:none}.pd-edge-handle-halo{fill:#0000;pointer-events:all;cursor:grab}.pd-edge-handle-grp:hover .pd-edge-handle{fill:var(--nm-primary-color,#cdfa4e)}.pd-edge-handle-halo:active{cursor:grabbing}.pd-edge-delete{z-index:20;cursor:pointer;width:20px;height:20px;color:var(--nm-text-primary,#333);background:var(--nm-surface-raised,var(--nm-bg-color,#e0e0e0));box-shadow:3px 3px 6px var(--nm-shadow-dark,#00000026), -3px -3px 6px var(--nm-shadow-light,#ffffffb3);border:none;border-radius:50%;font-size:11px;line-height:1;position:absolute;transform:translate(-50%,-50%)}.pd-edge-delete:hover{color:var(--nm-danger-color,#e05555)}.pd-edge-label-input{z-index:21;box-sizing:border-box;text-align:center;width:150px;color:var(--nm-text-primary,#333);border:1.5px solid var(--nm-primary-color,#cdfa4e);background:var(--nm-surface-raised,var(--nm-bg-color,#e0e0e0));box-shadow:3px 3px 6px var(--nm-shadow-dark,#00000026), -3px -3px 6px var(--nm-shadow-light,#ffffffb3);border-radius:10px;outline:none;padding:4px 10px;font-size:12px;position:absolute;transform:translate(-50%,-50%)}.pd-relation-arrow{fill:var(--nm-text-secondary,#666);opacity:.82}.pd-graph-stage--dragging .pd-doc-box{cursor:grabbing;-webkit-user-select:none;user-select:none;transition:none}.pd-graph-stage--dragging .pd-doc-box:hover{transform:none}.pd-graph-stage--dragging .pd-graph-stage--dragging{-webkit-user-select:none;user-select:none}.pd-graph-stage--editing .pd-doc-box,.pd-doc-box__link-handle{touch-action:none}.pd-doc-box{box-sizing:border-box;text-align:center;cursor:pointer;border-radius:var(--nm-border-radius-md,16px);border:1.5px solid var(--nm-primary-color,#cdfa4e);background:var(--nm-surface-raised,var(--nm-bg-color,#e0e0e0));box-shadow:6px 6px 12px var(--nm-shadow-dark,#00000026), -6px -6px 12px var(--nm-shadow-light,#ffffffb3);flex-direction:column;justify-content:center;align-items:center;padding:10px 12px;transition:transform .2s,box-shadow .2s,opacity .2s,left .35s,top .35s;display:flex;position:absolute}.pd-doc-box:hover{z-index:5;box-shadow:8px 8px 16px var(--nm-shadow-dark,#0000002e), -8px -8px 16px var(--nm-shadow-light,#fffc);transform:translateY(-2px)}.pd-doc-box:focus-visible{outline:2px solid var(--nm-primary-color,#cdfa4e);outline-offset:2px}.pd-doc-box--d0{border-width:2.5px}.pd-doc-box--d0 .pd-doc-box__title{font-weight:700}.pd-doc-box--d2{border-style:solid;border-color:color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 65%, transparent)}.pd-doc-box--d3{border-style:dashed;border-color:color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 45%, transparent)}.pd-doc-box.pd-dim{opacity:.28}.pd-doc-box__head{flex-shrink:0;justify-content:center;align-items:center;gap:8px;min-height:34px;display:flex}.pd-doc-box__title{color:var(--nm-text-primary,#333);word-break:break-word;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:15px;font-weight:600;display:-webkit-box;overflow:hidden}.pd-doc-box__icon{color:var(--nm-primary-color,#cdfa4e);flex-shrink:0;font-size:13px}.pd-doc-box__edit{cursor:pointer;opacity:0;pointer-events:none;background:0 0;border:none;padding:2px;font-size:12px;line-height:1;transition:opacity .15s;position:absolute;top:5px;right:7px}.pd-doc-box:hover .pd-doc-box__edit,.pd-doc-box:focus-within .pd-doc-box__edit{opacity:.85;pointer-events:auto}.pd-doc-box__edit:hover{opacity:1;transform:scale(1.15)}.pd-doc-box__delete{cursor:pointer;opacity:0;pointer-events:none;background:0 0;border:none;padding:2px;font-size:12px;line-height:1;transition:opacity .15s,transform .15s;position:absolute;top:5px;right:7px}.pd-doc-box:hover .pd-doc-box__delete,.pd-doc-box:focus-within .pd-doc-box__delete,.pd-doc-box__delete--armed{opacity:.85;pointer-events:auto}.pd-doc-box__delete:hover{opacity:1;color:var(--nm-danger-color,#e05555);transform:scale(1.15)}.pd-doc-box--deleting{border-style:dashed;border-color:var(--nm-danger-color,#e05555);opacity:.65}.pd-doc-box--deleting .pd-doc-box__title{text-decoration:line-through}.pd-doc-box__link-handle{border:2px solid var(--nm-primary-color,#cdfa4e);background:var(--nm-surface-raised,var(--nm-bg-color,#e0e0e0));cursor:crosshair;opacity:0;pointer-events:none;border-radius:50%;width:12px;height:12px;padding:0;transition:opacity .15s,transform .15s,box-shadow .15s;position:absolute}.pd-doc-box__link-handle--top{top:-6px;left:50%;transform:translate(-50%)}.pd-doc-box__link-handle--right{top:50%;right:-6px;transform:translateY(-50%)}.pd-doc-box__link-handle--bottom{bottom:-6px;left:50%;transform:translate(-50%)}.pd-doc-box__link-handle--left{top:50%;left:-6px;transform:translateY(-50%)}.pd-doc-box:hover .pd-doc-box__link-handle,.pd-doc-box:focus-within .pd-doc-box__link-handle{opacity:1;pointer-events:auto;animation:.25s cubic-bezier(.34,1.56,.64,1) both pd-link-handle-pop}.pd-doc-box:hover .pd-doc-box__link-handle--right,.pd-doc-box:focus-within .pd-doc-box__link-handle--right{animation-delay:40ms}.pd-doc-box:hover .pd-doc-box__link-handle--bottom,.pd-doc-box:focus-within .pd-doc-box__link-handle--bottom{animation-delay:80ms}.pd-doc-box:hover .pd-doc-box__link-handle--left,.pd-doc-box:focus-within .pd-doc-box__link-handle--left{animation-delay:.12s}.pd-doc-box__link-handle--top:hover{box-shadow:0 0 10px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 55%, transparent);transform:translate(-50%)scale(1.35)}.pd-doc-box__link-handle--right:hover{box-shadow:0 0 10px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 55%, transparent);transform:translateY(-50%)scale(1.35)}.pd-doc-box__link-handle--bottom:hover{box-shadow:0 0 10px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 55%, transparent);transform:translate(-50%)scale(1.35)}.pd-doc-box__link-handle--left:hover{box-shadow:0 0 10px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 55%, transparent);transform:translateY(-50%)scale(1.35)}@keyframes pd-link-handle-pop{0%{scale:0}to{scale:1}}.pd-doc-box:hover .pd-warn-trigger{display:inline-flex}.pd-warn-list{max-height:240px;color:var(--nm-text-secondary,#666);margin:0;padding:4px 0 4px 18px;font-size:12px;line-height:1.6;overflow-y:auto}.pd-warn-list li+li{margin-top:4px}.pd-doc-group{box-sizing:border-box;border-radius:var(--nm-border-radius-lg,20px);border:1.5px dashed color-mix(in srgb, var(--nm-text-secondary,#666) 45%, transparent);background:color-mix(in srgb, var(--nm-text-secondary,#666) 5%, transparent);pointer-events:none;transition:left .35s,top .35s,width .35s,height .35s,opacity .2s;position:absolute}.pd-doc-group.pd-dim{opacity:.15}.pd-doc-group__label{box-sizing:border-box;text-overflow:ellipsis;white-space:nowrap;max-width:calc(100% - 36px);color:var(--nm-text-secondary,#666);background:var(--nm-bg-color,#e0e0e0);pointer-events:none;border-radius:10px;padding:3px 12px;font-size:12px;font-weight:600;position:absolute;top:0;left:18px;overflow:hidden;transform:translateY(-50%)}.pd-graph-stage--editing .pd-doc-group__label{pointer-events:auto;cursor:grab;color:var(--nm-text-primary,#333);box-shadow:3px 3px 6px var(--nm-shadow-dark,#0000001f), -3px -3px 6px var(--nm-shadow-light,#ffffffb3)}.pd-doc-group__resize{border:2px solid var(--nm-primary-color,#cdfa4e);background:var(--nm-surface-raised,var(--nm-bg-color,#e0e0e0));cursor:nwse-resize;pointer-events:auto;border-radius:4px;width:14px;height:14px;padding:0;transition:background .15s;position:absolute;bottom:-7px;right:-7px}.pd-doc-group__resize:hover{background:var(--nm-primary-color,#cdfa4e)}.pd-graph-stage--dragging .pd-doc-group{transition:none}.pd-graph-stage--dragging .pd-doc-group__label{cursor:grabbing;-webkit-user-select:none;user-select:none}.pd-graph-stage--editing .pd-doc-group__label,.pd-doc-group__resize{touch-action:none}.pd-doc-view{box-sizing:border-box;height:100%;padding:32px 28px;overflow-y:auto}.pd-doc-view--editing{padding:0;overflow:hidden}.pd-doc-editor{height:100%}@media (width<=768px){.pd-doc-view{padding:20px}}.pd-doc-view .neumorphism-toc-card>.nm-card__body{padding:var(--nm-spacing-lg,24px)}.pd-group-node{border:2px dashed var(--nm-color-primary,#6b7fd7);border-radius:var(--nm-border-radius-lg,24px);background:var(--nm-bg-color,#e0e0e0);color:var(--nm-text-primary,#333);cursor:pointer;font:inherit;text-align:center;box-shadow:inset 4px 4px 10px var(--nm-shadow-dark,#0000001f), inset -4px -4px 10px var(--nm-shadow-light,#ffffffb3);flex-direction:column;justify-content:center;align-items:center;gap:6px;padding:12px;transition:transform .15s,box-shadow .15s;display:flex;position:absolute}.pd-group-node:hover,.pd-group-node:focus-visible{box-shadow:inset 5px 5px 12px var(--nm-shadow-dark,#00000029), inset -5px -5px 12px var(--nm-shadow-light,#fffc);outline:none;transform:translateY(-1px)}.pd-group-node__name{letter-spacing:.02em;font-size:15px;font-weight:600}.pd-group-node__count{color:var(--nm-text-secondary,#666);font-size:12px}.pd-group-node__hint{opacity:.65;font-size:11px}.pd-doc-group__collapse{opacity:.55;font-size:10px}.pd-doc-box--compact .pd-doc-box__edit,.pd-doc-box--compact .pd-doc-box__delete,.pd-doc-box--compact .pd-doc-box__icon,.pd-doc-box--compact .pd-doc-box--outline{border:1px solid var(--nm-shadow-dark,#0000002e);background:0 0;box-shadow:none!important}.pd-doc-box--outline .pd-doc-box__edit,.pd-doc-box--outline .pd-doc-box__delete,.pd-doc-box--outline .pd-doc-box__icon,.pd-doc-box--outline .pd-doc-box__badge,.pd-doc-box--outline .pd-doc-box--outline .pd-doc-box__title{font-size:12px}.pd-doc-box__badge{letter-spacing:.04em;text-transform:uppercase;color:var(--nm-color-primary,#6b7fd7);background:color-mix(in srgb, var(--nm-color-primary,#6b7fd7) 14%, transparent);border-radius:999px;flex:none;padding:1px 6px;font-size:10px;font-weight:600}.pd-search-overlay{z-index:60;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);background:#00000047;justify-content:center;align-items:flex-start;padding:8vh 16px 16px;display:flex;position:absolute;inset:0}.pd-search-panel{border-radius:var(--nm-border-radius-lg,24px);background:var(--nm-bg-color,#e0e0e0);width:min(720px,100%);max-height:76vh;box-shadow:8px 8px 24px var(--nm-shadow-dark,#0000002e), -8px -8px 24px var(--nm-shadow-light,#fffc);flex-direction:column;display:flex;overflow:hidden}.pd-search-head{border-bottom:1px solid var(--nm-shadow-dark,#00000014);align-items:center;gap:10px;padding:14px 18px;display:flex}.pd-search-icon{opacity:.7;font-size:15px}.pd-search-input{min-width:0;font:inherit;color:var(--nm-text-primary,#333);background:0 0;border:none;outline:none;flex:1;font-size:15px}.pd-search-close{width:26px;height:26px;color:var(--nm-text-secondary,#666);cursor:pointer;background:0 0;border:none;border-radius:50%;flex:none;font-size:13px}.pd-search-close:hover{background:var(--nm-shadow-dark,#00000014)}.pd-search-body{overscroll-behavior:contain;flex:1;min-height:80px;overflow-y:auto}.pd-search-empty{text-align:center;color:var(--nm-text-secondary,#666);margin:0;padding:28px 18px;font-size:13px}.pd-search-results{margin:0;padding:6px;list-style:none}.pd-search-item--active .pd-search-hit{background:color-mix(in srgb, var(--nm-color-primary,#6b7fd7) 12%, transparent)}.pd-search-hit{border-radius:var(--nm-border-radius-sm,10px);cursor:pointer;width:100%;font:inherit;text-align:left;background:0 0;border:none;flex-direction:column;gap:4px;padding:9px 12px;display:flex}.pd-search-hit:hover{background:color-mix(in srgb, var(--nm-color-primary,#6b7fd7) 8%, transparent)}.pd-search-hit__head{align-items:baseline;gap:8px;display:flex}.pd-search-hit__title{color:var(--nm-text-primary,#333);font-size:13.5px;font-weight:600}.pd-search-hit__kind{color:var(--nm-text-secondary,#666);background:var(--nm-shadow-dark,#00000012);border-radius:999px;flex:none;padding:0 6px;font-size:10px}.pd-search-hit__snippet{color:var(--nm-text-secondary,#666);word-break:break-word;font-size:12.5px;line-height:1.55}.pd-search-hit__snippet mark{color:inherit;background:color-mix(in srgb, var(--nm-color-warning,#f0b429) 42%, transparent);border-radius:3px;padding:0 2px}.pd-search-foot{border-top:1px solid var(--nm-shadow-dark,#00000014);color:var(--nm-text-secondary,#666);flex:none;padding:8px 18px;font-size:11.5px}.pd-conflict-reason{color:var(--nm-color-error,#d64545);margin:0 0 12px;font-size:13px;line-height:1.6}.pd-conflict-grid{grid-template-columns:1fr 1fr;gap:12px;display:grid}.pd-conflict-col h4{color:var(--nm-text-secondary,#666);margin:0 0 6px;font-size:12px;font-weight:600}.pd-conflict-col--mine h4{color:var(--nm-color-primary,#6b7fd7)}.pd-conflict-pre{border-radius:var(--nm-border-radius-sm,10px);max-height:220px;font-family:var(--nm-font-mono,ui-monospace, SFMono-Regular, Menlo, monospace);white-space:pre-wrap;word-break:break-word;color:var(--nm-text-primary,#333);background:var(--nm-shadow-dark,#0000000d);margin:0;padding:10px 12px;font-size:11.5px;line-height:1.5;overflow:auto}.pd-conflict-line{display:block}.pd-conflict-line--diff{background:color-mix(in srgb, var(--nm-color-warning,#f0b429) 26%, transparent);border-radius:3px}.pd-conflict-tip{color:var(--nm-text-secondary,#666);margin:12px 0 0;font-size:11.5px;line-height:1.6}@media (width<=720px){.pd-conflict-grid{grid-template-columns:1fr}}
++.pd-graph-viewer{background:var(--nm-bg-color,#e0e0e0);flex-direction:column;width:100%;height:100vh;display:flex;overflow:hidden}.pd-graph-header{flex-shrink:0;align-items:center;gap:16px;padding:12px 20px;display:flex}.pd-graph-brand{color:var(--nm-text-primary,#333);font-size:17px;font-weight:700}.pd-graph-current{color:var(--nm-text-secondary,#666);text-overflow:ellipsis;white-space:nowrap;font-size:13px;overflow:hidden}.pd-graph-actions{align-items:center;gap:14px;margin-left:auto;display:flex}.pd-back-btn{cursor:pointer;border-radius:var(--nm-border-radius-md,16px);color:var(--nm-text-primary,#333);background:var(--nm-bg-color,#e0e0e0);box-shadow:4px 4px 8px var(--nm-shadow-dark,#0000001f), -4px -4px 8px var(--nm-shadow-light,#ffffffb3);border:none;padding:6px 14px;font-size:13px;transition:transform .2s}.pd-back-btn:hover{transform:translateY(-1px)}.pd-back-btn:disabled{opacity:.45;cursor:default;transform:none}.pd-graph-main{flex:1;min-height:0;position:relative;overflow:hidden}.pd-edit-toolbar{z-index:25;border-radius:var(--nm-border-radius-md,16px);background:var(--nm-bg-color,#e0e0e0);box-shadow:4px 4px 8px var(--nm-shadow-dark,#0000001f), -4px -4px 8px var(--nm-shadow-light,#ffffffb3);gap:6px;padding:6px;display:flex;position:absolute;bottom:68px;left:50%;transform:translate(-50%)}.pd-edit-toolbar__btn{cursor:pointer;color:var(--nm-text-secondary,#666);background:0 0;border:none;border-radius:12px;padding:6px 12px;font-size:12.5px;transition:color .15s,box-shadow .15s}.pd-edit-toolbar__btn:hover{color:var(--nm-text-primary,#333)}.pd-edit-toolbar__btn--active{color:var(--nm-primary-color,#cdfa4e);box-shadow:inset 3px 3px 6px var(--nm-shadow-dark,#0000001f), inset -3px -3px 6px var(--nm-shadow-light,#ffffffb3);font-weight:600}.pd-graph-stage--tool-link .pd-doc-box{cursor:crosshair}.pd-graph-stage--tool-node{cursor:copy}.pd-graph-stage{position:relative}.pd-relation-layer{pointer-events:none;position:absolute;inset:0;overflow:visible}.pd-relation{cursor:default;pointer-events:none}.pd-graph-stage--editing .pd-relation{cursor:pointer;pointer-events:visibleStroke}.pd-graph-stage--editing .pd-doc-box{cursor:grab;box-shadow:0 0 0 1px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 35%, transparent), 6px 6px 12px var(--nm-shadow-dark,#00000026), -6px -6px 12px var(--nm-shadow-light,#ffffffb3)}.pd-graph-stage--editing .pd-back-btn--active{box-shadow:inset 3px 3px 6px var(--nm-shadow-dark,#0000001f), inset -3px -3px 6px var(--nm-shadow-light,#ffffffb3);color:var(--nm-primary-color,#cdfa4e);font-weight:600}.pd-relation-hit{stroke:#0000;stroke-width:14px}.pd-relation path:not(.pd-relation-hit){stroke:var(--nm-text-secondary,#666);stroke-width:2px;stroke-dasharray:7 5;opacity:.72;transition:opacity .2s,stroke .2s}.pd-relation text{fill:var(--nm-text-secondary,#666);text-anchor:middle;paint-order:stroke;stroke:var(--nm-bg-color,#e0e0e0);stroke-width:5px;stroke-linejoin:round;font-size:11px;transition:opacity .2s}.pd-relation.pd-hot path:not(.pd-relation-hit),.pd-relation.pd-selected path:not(.pd-relation-hit){stroke:var(--nm-primary-color,#cdfa4e);opacity:1}.pd-relation.pd-selected path:not(.pd-relation-hit){stroke-width:3px}.pd-relation.pd-dim path,.pd-relation.pd-dim text{opacity:.15}.pd-relation-draft{stroke:var(--nm-primary-color,#cdfa4e);stroke-width:2.5px;stroke-dasharray:7 5;stroke-linecap:round;opacity:.95;filter:drop-shadow(0 0 4px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 55%, transparent));animation:.6s linear infinite pd-relation-march}to{stroke-dashoffset:-12px}.pd-guide{stroke:var(--nm-primary-color,#cdfa4e);stroke-width:1px;stroke-dasharray:5 4;opacity:.9}.pd-relation--new path:not(.pd-relation-hit){stroke:var(--nm-primary-color,#cdfa4e);stroke-dasharray:600;stroke-dashoffset:600px;opacity:1;animation:.6s cubic-bezier(.22,1,.36,1) forwards pd-relation-draw}to{stroke-dashoffset:0}.pd-doc-box--link-target{border-color:var(--nm-primary-color,#cdfa4e);animation:1s ease-in-out infinite pd-link-target-pulse}.pd-doc-box--link-invalid{border-style:dashed;border-color:var(--nm-text-placeholder,#999);cursor:not-allowed}0%,to{box-shadow:0 0 0 3px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 45%, transparent), 6px 6px 12px var(--nm-shadow-dark,#00000026), -6px -6px 12px var(--nm-shadow-light,#ffffffb3)}50%{box-shadow:0 0 0 7px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 18%, transparent), 6px 6px 12px var(--nm-shadow-dark,#00000026), -6px -6px 12px var(--nm-shadow-light,#ffffffb3)}.pd-relation-draft,.pd-relation--new path:not(.pd-relation-hit),.pd-doc-box--link-target,.pd-doc-box:hover .pd-doc-box__link-handle,.pd-doc-box:focus-within .pd-doc-box__link-handle{animation:none}.pd-relation-layer--top{z-index:6}.pd-edge-handle{fill:var(--nm-surface-raised,var(--nm-bg-color,#e0e0e0));stroke:var(--nm-primary-color,#cdfa4e);stroke-width:2.5px;pointer-events:none}.pd-edge-handle-halo{fill:#0000;pointer-events:all;cursor:grab}.pd-edge-handle-grp:hover .pd-edge-handle{fill:var(--nm-primary-color,#cdfa4e)}.pd-edge-handle-halo:active{cursor:grabbing}.pd-edge-delete{z-index:20;cursor:pointer;width:20px;height:20px;color:var(--nm-text-primary,#333);background:var(--nm-surface-raised,var(--nm-bg-color,#e0e0e0));box-shadow:3px 3px 6px var(--nm-shadow-dark,#00000026), -3px -3px 6px var(--nm-shadow-light,#ffffffb3);border:none;border-radius:50%;font-size:11px;line-height:1;position:absolute;transform:translate(-50%,-50%)}.pd-edge-delete:hover{color:var(--nm-danger-color,#e05555)}.pd-edge-label-input{z-index:21;box-sizing:border-box;text-align:center;width:150px;color:var(--nm-text-primary,#333);border:1.5px solid var(--nm-primary-color,#cdfa4e);background:var(--nm-surface-raised,var(--nm-bg-color,#e0e0e0));box-shadow:3px 3px 6px var(--nm-shadow-dark,#00000026), -3px -3px 6px var(--nm-shadow-light,#ffffffb3);border-radius:10px;outline:none;padding:4px 10px;font-size:12px;position:absolute;transform:translate(-50%,-50%)}.pd-relation-arrow{fill:var(--nm-text-secondary,#666);opacity:.82}.pd-graph-stage--dragging .pd-doc-box{cursor:grabbing;-webkit-user-select:none;user-select:none;transition:none}.pd-graph-stage--dragging .pd-doc-box:hover{transform:none}.pd-graph-stage--dragging .pd-graph-stage--dragging{-webkit-user-select:none;user-select:none}.pd-graph-stage--editing .pd-doc-box,.pd-doc-box__link-handle{touch-action:none}.pd-doc-box{box-sizing:border-box;text-align:center;cursor:pointer;border-radius:var(--nm-border-radius-md,16px);border:1.5px solid var(--nm-primary-color,#cdfa4e);background:var(--nm-surface-raised,var(--nm-bg-color,#e0e0e0));box-shadow:6px 6px 12px var(--nm-shadow-dark,#00000026), -6px -6px 12px var(--nm-shadow-light,#ffffffb3);flex-direction:column;justify-content:center;align-items:center;padding:10px 12px;transition:transform .2s,box-shadow .2s,opacity .2s,left .35s,top .35s;display:flex;position:absolute}.pd-doc-box:hover{z-index:5;box-shadow:8px 8px 16px var(--nm-shadow-dark,#0000002e), -8px -8px 16px var(--nm-shadow-light,#fffc);transform:translateY(-2px)}.pd-doc-box:focus-visible{outline:2px solid var(--nm-primary-color,#cdfa4e);outline-offset:2px}.pd-doc-box--d0{border-width:2.5px}.pd-doc-box--d0 .pd-doc-box__title{font-weight:700}.pd-doc-box--d2{border-style:solid;border-color:color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 65%, transparent)}.pd-doc-box--d3{border-style:dashed;border-color:color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 45%, transparent)}.pd-doc-box.pd-dim{opacity:.28}.pd-doc-box__head{flex-shrink:0;justify-content:center;align-items:center;gap:8px;min-height:34px;display:flex}.pd-doc-box__title{color:var(--nm-text-primary,#333);word-break:break-word;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:15px;font-weight:600;display:-webkit-box;overflow:hidden}.pd-doc-box__icon{color:var(--nm-primary-color,#cdfa4e);flex-shrink:0;font-size:13px}.pd-doc-box__edit{cursor:pointer;opacity:0;pointer-events:none;background:0 0;border:none;padding:2px;font-size:12px;line-height:1;transition:opacity .15s;position:absolute;top:5px;right:7px}.pd-doc-box:hover .pd-doc-box__edit,.pd-doc-box:focus-within .pd-doc-box__edit{opacity:.85;pointer-events:auto}.pd-doc-box__edit:hover{opacity:1;transform:scale(1.15)}.pd-doc-box__delete{cursor:pointer;opacity:0;pointer-events:none;background:0 0;border:none;padding:2px;font-size:12px;line-height:1;transition:opacity .15s,transform .15s;position:absolute;top:5px;right:7px}.pd-doc-box:hover .pd-doc-box__delete,.pd-doc-box:focus-within .pd-doc-box__delete,.pd-doc-box__delete--armed{opacity:.85;pointer-events:auto}.pd-doc-box__delete:hover{opacity:1;color:var(--nm-danger-color,#e05555);transform:scale(1.15)}.pd-doc-box--deleting{border-style:dashed;border-color:var(--nm-danger-color,#e05555);opacity:.65}.pd-doc-box--deleting .pd-doc-box__title{text-decoration:line-through}.pd-doc-box__link-handle{border:2px solid var(--nm-primary-color,#cdfa4e);background:var(--nm-surface-raised,var(--nm-bg-color,#e0e0e0));cursor:crosshair;opacity:0;pointer-events:none;border-radius:50%;width:12px;height:12px;padding:0;transition:opacity .15s,transform .15s,box-shadow .15s;position:absolute}.pd-doc-box__link-handle--top{top:-6px;left:50%;transform:translate(-50%)}.pd-doc-box__link-handle--right{top:50%;right:-6px;transform:translateY(-50%)}.pd-doc-box__link-handle--bottom{bottom:-6px;left:50%;transform:translate(-50%)}.pd-doc-box__link-handle--left{top:50%;left:-6px;transform:translateY(-50%)}.pd-doc-box:hover .pd-doc-box__link-handle,.pd-doc-box:focus-within .pd-doc-box__link-handle{opacity:1;pointer-events:auto;animation:.25s cubic-bezier(.34,1.56,.64,1) both pd-link-handle-pop}.pd-doc-box:hover .pd-doc-box__link-handle--right,.pd-doc-box:focus-within .pd-doc-box__link-handle--right{animation-delay:40ms}.pd-doc-box:hover .pd-doc-box__link-handle--bottom,.pd-doc-box:focus-within .pd-doc-box__link-handle--bottom{animation-delay:80ms}.pd-doc-box:hover .pd-doc-box__link-handle--left,.pd-doc-box:focus-within .pd-doc-box__link-handle--left{animation-delay:.12s}.pd-doc-box__link-handle--top:hover{box-shadow:0 0 10px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 55%, transparent);transform:translate(-50%)scale(1.35)}.pd-doc-box__link-handle--right:hover{box-shadow:0 0 10px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 55%, transparent);transform:translateY(-50%)scale(1.35)}.pd-doc-box__link-handle--bottom:hover{box-shadow:0 0 10px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 55%, transparent);transform:translate(-50%)scale(1.35)}.pd-doc-box__link-handle--left:hover{box-shadow:0 0 10px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 55%, transparent);transform:translateY(-50%)scale(1.35)}0%{scale:0}to{scale:1}.pd-doc-box:hover .pd-warn-trigger{display:inline-flex}.pd-warn-list{max-height:240px;color:var(--nm-text-secondary,#666);margin:0;padding:4px 0 4px 18px;font-size:12px;line-height:1.6;overflow-y:auto}.pd-warn-list li+li{margin-top:4px}.pd-doc-view{box-sizing:border-box;height:100%;padding:32px 28px;overflow-y:auto}.pd-doc-view--editing{padding:0;overflow:hidden}.pd-doc-editor{height:100%}.pd-doc-view{padding:20px}.pd-doc-view .neumorphism-toc-card>.nm-card__body{padding:var(--nm-spacing-lg,24px)}.pd-doc-box--compact .pd-doc-box__edit,.pd-doc-box--compact .pd-doc-box__delete,.pd-doc-box--compact .pd-doc-box__icon,.pd-doc-box--compact .pd-doc-box--outline{border:1px solid var(--nm-shadow-dark,#0000002e);background:0 0;box-shadow:none!important}.pd-doc-box--outline .pd-doc-box__edit,.pd-doc-box--outline .pd-doc-box__delete,.pd-doc-box--outline .pd-doc-box__icon,.pd-doc-box--outline .pd-doc-box__badge,.pd-doc-box--outline .pd-doc-box--outline .pd-doc-box__title{font-size:12px}.pd-doc-box__badge{letter-spacing:.04em;text-transform:uppercase;color:var(--nm-color-primary,#6b7fd7);background:color-mix(in srgb, var(--nm-color-primary,#6b7fd7) 14%, transparent);border-radius:999px;flex:none;padding:1px 6px;font-size:10px;font-weight:600}.pd-search-overlay{z-index:60;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);background:#00000047;justify-content:center;align-items:flex-start;padding:8vh 16px 16px;display:flex;position:absolute;inset:0}.pd-search-panel{border-radius:var(--nm-border-radius-lg,24px);background:var(--nm-bg-color,#e0e0e0);width:min(720px,100%);max-height:76vh;box-shadow:8px 8px 24px var(--nm-shadow-dark,#0000002e), -8px -8px 24px var(--nm-shadow-light,#fffc);flex-direction:column;display:flex;overflow:hidden}.pd-search-head{border-bottom:1px solid var(--nm-shadow-dark,#00000014);align-items:center;gap:10px;padding:14px 18px;display:flex}.pd-search-icon{opacity:.7;font-size:15px}.pd-search-input{min-width:0;font:inherit;color:var(--nm-text-primary,#333);background:0 0;border:none;outline:none;flex:1;font-size:15px}.pd-search-close{width:26px;height:26px;color:var(--nm-text-secondary,#666);cursor:pointer;background:0 0;border:none;border-radius:50%;flex:none;font-size:13px}.pd-search-close:hover{background:var(--nm-shadow-dark,#00000014)}.pd-search-body{overscroll-behavior:contain;flex:1;min-height:80px;overflow-y:auto}.pd-search-empty{text-align:center;color:var(--nm-text-secondary,#666);margin:0;padding:28px 18px;font-size:13px}.pd-search-results{margin:0;padding:6px;list-style:none}.pd-search-item--active .pd-search-hit{background:color-mix(in srgb, var(--nm-color-primary,#6b7fd7) 12%, transparent)}.pd-search-hit{border-radius:var(--nm-border-radius-sm,10px);cursor:pointer;width:100%;font:inherit;text-align:left;background:0 0;border:none;flex-direction:column;gap:4px;padding:9px 12px;display:flex}.pd-search-hit:hover{background:color-mix(in srgb, var(--nm-color-primary,#6b7fd7) 8%, transparent)}.pd-search-hit__head{align-items:baseline;gap:8px;display:flex}.pd-search-hit__title{color:var(--nm-text-primary,#333);font-size:13.5px;font-weight:600}.pd-search-hit__kind{color:var(--nm-text-secondary,#666);background:var(--nm-shadow-dark,#00000012);border-radius:999px;flex:none;padding:0 6px;font-size:10px}.pd-search-hit__snippet{color:var(--nm-text-secondary,#666);word-break:break-word;font-size:12.5px;line-height:1.55}.pd-search-hit__snippet mark{color:inherit;background:color-mix(in srgb, var(--nm-color-warning,#f0b429) 42%, transparent);border-radius:3px;padding:0 2px}.pd-search-foot{border-top:1px solid var(--nm-shadow-dark,#00000014);color:var(--nm-text-secondary,#666);flex:none;padding:8px 18px;font-size:11.5px}.pd-conflict-reason{color:var(--nm-color-error,#d64545);margin:0 0 12px;font-size:13px;line-height:1.6}.pd-conflict-grid{grid-template-columns:1fr 1fr;gap:12px;display:grid}.pd-conflict-col h4{color:var(--nm-text-secondary,#666);margin:0 0 6px;font-size:12px;font-weight:600}.pd-conflict-col--mine h4{color:var(--nm-color-primary,#6b7fd7)}.pd-conflict-pre{border-radius:var(--nm-border-radius-sm,10px);max-height:220px;font-family:var(--nm-font-mono,ui-monospace, SFMono-Regular, Menlo, monospace);white-space:pre-wrap;word-break:break-word;color:var(--nm-text-primary,#333);background:var(--nm-shadow-dark,#0000000d);margin:0;padding:10px 12px;font-size:11.5px;line-height:1.5;overflow:auto}.pd-conflict-line{display:block}.pd-conflict-line--diff{background:color-mix(in srgb, var(--nm-color-warning,#f0b429) 26%, transparent);border-radius:3px}.pd-conflict-tip{color:var(--nm-text-secondary,#666);margin:12px 0 0;font-size:11.5px;line-height:1.6}.pd-conflict-grid{grid-template-columns:1fr}
+ /*$vite$:1*/
+-/* 补丁 2026-11-group-loose：组区域会误伤（包围盒里有非成员框）时，不画虚线矩形，只留组名 chip——交错消失，折叠入口保留。 */
+-.pd-doc-group--loose{border-color:transparent;background:none;pointer-events:none}.pd-doc-group--loose .pd-doc-group__label{pointer-events:auto;opacity:.9}.pd-doc-group--loose .pd-doc-group__resize{display:none}
+-/* 补丁 2026-11-depth-window：层带 = 每层一条淡背景 + 左侧层号。
+-   没有它，分层布局在视觉上是一堆散落的框——看不出谁和谁同层、往下是第几层。 */
+ /* 补丁 2026-11-depth-window：可见框上标出「还有 N 篇子文档被层级藏起」。 */
+ .pd-doc-box__tail{position:absolute;right:8px;bottom:6px;padding:0 6px;border-radius:8px;font-size:11px;line-height:16px;color:var(--nm-primary-color,#cdfa4e);background:color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 18%, transparent);pointer-events:none}
+diff --git a/panel-ui/vendor/prodoc-renderer/index.js b/panel-ui/vendor/prodoc-renderer/index.js
+index 2baaa56..d25db68 100644
+--- a/panel-ui/vendor/prodoc-renderer/index.js
++++ b/panel-ui/vendor/prodoc-renderer/index.js
+@@ -105,9 +105,6 @@ function be(e, t, n) {
+ function xe(e, t) {
+ 	return be(e, "link", t.length > 0 ? `link: [${t.map(ye).join(", ")}]` : null);
+ }
+-function Se(e, t) {
+-	return be(e, "group", t === null ? null : `group: ${ye(t)}`);
+-}
+ function Ce(e, t) {
+ 	let n = Object.entries(t).filter((e) => (e[0] === "x" || e[0] === "y") && typeof e[1] == "number" && Number.isFinite(e[1]));
+ 	if (n.length === 0) return e;
+@@ -599,8 +596,7 @@ var Ee = /* @__PURE__ */ new Set([
+ 	"y",
+ 	"w",
+ 	"h",
+-	"link",
+-	"group"
++	"link"
+ ]);
+ function F(e) {
+ 	return typeof e == "number" && Number.isFinite(e) ? e : void 0;
+@@ -632,45 +628,6 @@ function ke(e) {
+ 	}
+ 	return t;
+ }
+-var R = /^(.*)\s*@\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
+-function Ae(e) {
+-	let t = e.match(R);
+-	return !t || !t[1].trim() ? { name: e.trim() } : {
+-		name: t[1].trim(),
+-		geo: {
+-			x: Number(t[2]),
+-			y: Number(t[3]),
+-			w: Number(t[4]),
+-			h: Number(t[5])
+-		}
+-	};
+-}
+-function je(e) {
+-	let { name: t, x: n, y: r, w: i, h: a } = e;
+-	return [
+-		n,
+-		r,
+-		i,
+-		a
+-	].every((e) => typeof e == "number" && Number.isFinite(e)) ? `${t} @ ${n}, ${r}, ${i}, ${a}` : t;
+-}
+-function Me(e, t) {
+-	if (t) return { ...t };
+-	if (e.length === 0) return {
+-		x: 0,
+-		y: 0,
+-		w: 0,
+-		h: 0
+-	};
+-	let n = Infinity, r = Infinity, i = -Infinity, a = -Infinity;
+-	for (let t of e) n = Math.min(n, t.x), r = Math.min(r, t.y), i = Math.max(i, t.x + t.w), a = Math.max(a, t.y + t.h);
+-	return {
+-		x: n - 24,
+-		y: r - 34,
+-		w: i - n + 48,
+-		h: a - r + 34 + 24
+-	};
+-}
+ function Ne(e) {
+ 	let t = null;
+ 	for (let n of e.split("\n")) {
+@@ -758,19 +715,10 @@ function Ve(e) {
+ 			h: f,
+ 			attrs: p
+ 		};
+-		if (i.set(c, {
++		i.set(c, {
+ 			rawX: F(t.x),
+ 			rawY: F(t.y)
+-		}), t.group !== void 0) {
+-			let e = (Array.isArray(t.group) ? t.group : [t.group]).map((e) => typeof e == "string" ? e : typeof e == "number" ? String(e) : "").filter((e) => e.trim() !== "");
+-			if (e.length > 1 && n.push(`文档 "${c}" 声明了多个 group，仅取第一个 "${Ae(e[0]).name || e[0]}"`), e.length > 0) {
+-				let { name: t, geo: n } = Ae(e[0]);
+-				t && a.set(c, {
+-					name: t,
+-					geo: n
+-				});
+-			}
+-		}
++		});
+ 		r.has(c) && n.push(`重复 id "${c}"：${r.get(c).docPath} 被 ${o} 覆盖`), r.set(c, m);
+ 	}
+ 	let o = [...r.values()], s = new Map(o.map((e) => [e.docPath, e])), c = [], l = /* @__PURE__ */ new Set();
+@@ -822,23 +770,9 @@ function Ve(e) {
+ 	let p = ze(o, c, n);
+ 	for (let e of o) e.depth = p.get(e.id) ?? 0;
+ 	Be(o, c, p, i);
+-	let m = /* @__PURE__ */ new Map();
+-	for (let e of o) {
+-		let t = a.get(e.id);
+-		if (!t) continue;
+-		let r = m.get(t.name);
+-		r || (r = { members: [] }, m.set(t.name, r)), r.members.push(e), t.geo && (r.geo ? (r.geo.x !== t.geo.x || r.geo.y !== t.geo.y || r.geo.w !== t.geo.w || r.geo.h !== t.geo.h) && n.push(`组 "${t.name}" 的显式几何被多个成员声明且不一致，取 ${r.holder} 的声明`) : (r.geo = t.geo, r.holder = e.docPath));
+-	}
+ 	return {
+ 		boxes: o,
+ 		relations: c,
+-		groups: [...m.entries()].map(([e, t]) => ({
+-			name: e,
+-			members: t.members.map((e) => e.id),
+-			...Me(t.members, t.geo),
+-			explicit: t.geo !== void 0,
+-			holder: t.holder ?? t.members[0].docPath
+-		})),
+ 		warnings: [...new Set(n)]
+ 	};
+ }
+@@ -1226,59 +1160,6 @@ function it(e, t, n) {
+ function at(e, t) {
+ 	if (e !== "doc") return t.get(e)?.badge ?? e;
+ }
+-var ot = "\0group:";
+-function st(e) {
+-	return `${ot}${e}`;
+-}
+-function ct(e, t) {
+-	let n = /* @__PURE__ */ new Map(), r = [], i = [];
+-	for (let a of e.groups) {
+-		if (!t.has(a.name) || a.members.length === 0) {
+-			i.push(a);
+-			continue;
+-		}
+-		let e = st(a.name);
+-		r.push({
+-			id: e,
+-			name: a.name,
+-			x: a.x,
+-			y: a.y,
+-			w: a.w,
+-			h: a.h,
+-			memberIds: [...a.members],
+-			memberCount: a.members.length,
+-			title: `${a.name}（${a.members.length} 篇）`
+-		});
+-		for (let t of a.members) n.set(t, e);
+-	}
+-	if (r.length === 0) return {
+-		boxes: [...e.boxes],
+-		groupNodes: [],
+-		relations: [...e.relations],
+-		expandedGroups: i,
+-		redirect: n
+-	};
+-	let a = new Set(n.keys()), o = e.boxes.filter((e) => !a.has(e.id)), s = [], c = /* @__PURE__ */ new Set();
+-	for (let t of e.relations) {
+-		let e = n.get(t.from) ?? t.from, r = n.get(t.to) ?? t.to;
+-		if (e === r) continue;
+-		let i = `${e}->${r}`;
+-		c.has(i) || (c.add(i), s.push({
+-			...t,
+-			id: i,
+-			from: e,
+-			to: r,
+-			label: t.label
+-		}));
+-	}
+-	return {
+-		boxes: o,
+-		groupNodes: r,
+-		relations: s,
+-		expandedGroups: i,
+-		redirect: n
+-	};
+-}
+ var lt = {
+ 	title: 1e3,
+ 	path: 400,
+@@ -1399,7 +1280,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 	"onClick",
+ 	"onDblclick",
+ 	"onKeydown"
+-], Rt = { class: "pd-group-node__name" }, zt = { class: "pd-group-node__count" }, Bt = [
++], Bt = [
+ 	"aria-label",
+ 	"onPointerdown",
+ 	"onClick",
+@@ -1454,7 +1335,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 		plugins: {},
+ 		edgeRouter: {},
+ 		nodeRenderers: {},
+-		collapsedGroups: {},
+ 		maxDepth: {}
+ 	},
+ 	emits: ["navigate", "save"],
+@@ -1605,7 +1485,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 		}), z = t(() => {
+ 			// 深度窗口（本地补丁 2026-11-depth-window）。
+ 			//
+-			// 布局只对**留下来的**框算（过滤发生在 `Ve` 之后、`ct` 折叠之前），
++			// 布局只对**留下来的**框算（过滤发生在 `Ve` 之后），
+ 			// 所以隐藏深层等于真的少算节点，图会重新紧凑——不是把框藏起来留空洞。
+ 			// `depth` 由 `Ve` 按 SCC 归约后的最长路径算好，与「层级」含义一致。
+ 			let e = zRaw.value, limit = O.maxDepth;
+@@ -1625,37 +1505,9 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 				...e,
+ 				hiddenTail,
+ 				boxes: e.boxes.filter((box) => keep.has(box.id)),
+-				relations: e.relations.filter((r) => keep.has(r.from) && keep.has(r.to)),
+-				// 成员被隐藏的组：**保留**显式几何（作者手写的区域），非显式的
+-				// 由 `fr` 按剩余成员重算。
+-				groups: e.groups.map((g) => ({
+-					...g,
+-					members: g.members.filter((m) => keep.has(m))
+-				})).filter((g) => g.members.length > 0)
++				relations: e.relations.filter((r) => keep.has(r.from) && keep.has(r.to))
+ 			};
+-		}), B = (e) => e.nodeType ?? "doc", We = (e) => at(B(e), Be.value.nodeTypes), Ge = (e) => O.nodeRenderers?.[B(e)], V = g(new Set(O.collapsedGroups ?? [])), Ke = t(() => ct({
+-			boxes: z.value.boxes,
+-			relations: z.value.relations,
+-			groups: z.value.groups
+-		}, V.value));
+-		function qe(e) {
+-			let t = new Set(V.value);
+-			t.has(e) ? t.delete(e) : t.add(e), V.value = t;
+-		}
+-		function Je() {
+-			if (V.value.size > 0) {
+-				V.value = /* @__PURE__ */ new Set();
+-				return;
+-			}
+-			V.value = new Set(z.value.groups.map((e) => e.name));
+-		}
+-		function Ye(e) {
+-			let t = sr.value.get(e)?.memberIds[0];
+-			if (t) {
+-				let e = z.value.boxes.find((e) => e.id === t);
+-				e && Gi(e.docPath);
+-			}
+-		}
++		}), B = (e) => e.nodeType ?? "doc", We = (e) => at(B(e), Be.value.nodeTypes), Ge = (e) => O.nodeRenderers?.[B(e)];
+ 		let Xe = t(() => Object.fromEntries(Object.entries(O.files).map(([e, t]) => [e, ge(t).body])));
+ 		b(() => z.value.warnings, (e) => e.forEach((e) => console.warn("[ProDoc]", e)), { immediate: !0 });
+ 		let Ze = g({
+@@ -1836,7 +1688,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 		}), U = g(null), Yn = g(null), Xn = t(() => {
+ 			let e = 0, t = 0;
+ 			for (let n of K.value) e = Math.max(e, n.x + n.w + 48), t = Math.max(t, n.y + n.h + 48);
+-			for (let n of fr.value) e = Math.max(e, n.x + n.w + 48), t = Math.max(t, n.y + n.h + 48);
+ 			return {
+ 				w: Math.max(e, 640),
+ 				h: Math.max(t, 480)
+@@ -1844,7 +1695,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 		}), Zn = t(() => {
+ 			let e = Infinity, t = Infinity, n = -Infinity, r = -Infinity;
+ 			for (let i of K.value) e = Math.min(e, i.x), t = Math.min(t, i.y), n = Math.max(n, i.x + i.w), r = Math.max(r, i.y + i.h);
+-			for (let i of fr.value) e = Math.min(e, i.x), t = Math.min(t, i.y), n = Math.max(n, i.x + i.w), r = Math.max(r, i.y + i.h);
+ 			return Number.isFinite(e) ? {
+ 				x: e - 48,
+ 				y: t - 48,
+@@ -1939,106 +1789,18 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 			let e = /* @__PURE__ */ new Set([W.value]);
+ 			for (let t of z.value.relations) t.from === W.value && e.add(t.to), t.to === W.value && e.add(t.from);
+ 			return e;
+-		}), nr = (e) => W.value !== null && !tr.value.has(e), rr = (e) => W.value !== null && (e.fromId === W.value || e.toId === W.value), ir = (e) => W.value !== null && !rr(e), G = g(null), ar = g(null), K = t(() => {
+-			let e = V.value.size > 0 ? Ke.value : null, t = (e ? e.boxes : z.value.boxes).map((e) => {
+-				let t = G.value?.get(e.id);
+-				return t ? {
+-					...e,
+-					x: t.x,
+-					y: t.y
+-				} : e;
+-			});
+-			if (!e || e.groupNodes.length === 0) return t;
+-			let n = e.groupNodes.map((e) => {
+-				let t = G.value?.get(e.id);
+-				return {
+-					id: e.id,
+-					title: e.title,
+-					docPath: "",
+-					depth: 0,
+-					x: t?.x ?? e.x,
+-					y: t?.y ?? e.y,
+-					w: e.w,
+-					h: e.h,
+-					attrs: {
+-						type: "group",
+-						memberCount: e.memberCount
+-					}
+-				};
+-			});
+-			return [...t, ...n];
+-		}), or = t(() => Ke.value.groupNodes.map((e) => {
++		}), nr = (e) => W.value !== null && !tr.value.has(e), rr = (e) => W.value !== null && (e.fromId === W.value || e.toId === W.value), ir = (e) => W.value !== null && !rr(e), G = g(null), ar = g(null), K = t(() => z.value.boxes.map((e) => {
+ 			let t = G.value?.get(e.id);
+ 			return t ? {
+ 				...e,
+ 				x: t.x,
+ 				y: t.y
+ 			} : e;
+-		})), sr = t(() => {
+-			let e = /* @__PURE__ */ new Map();
+-			for (let t of Ke.value.groupNodes) e.set(t.id, t);
+-			return e;
+-		}), cr = t(() => V.value.size > 0 ? Ke.value.relations : z.value.relations), lr = t(() => V.value.size > 0 ? ur(Ke.value.expandedGroups, Ke.value.boxes) : fr.value);
+-		function ur(e, t) {
+-			let n = new Map(t.map((e) => [e.id, e]));
+-			return e.map((e) => {
+-				if (e.explicit) return e;
+-				let t = e.members.map((e) => n.get(e)).filter((e) => e !== void 0);
+-				return t.length === 0 ? e : {
+-					...e,
+-					...Me(t)
+-				};
+-			});
+-		}
++		})), cr = t(() => z.value.relations);
+ 		function dr(e, t) {
+ 			let n = new Map(G.value ?? []);
+ 			n.set(e, t), G.value = n, layoutSavedFlag.value = false;
+ 		}
+-		let fr = t(() => {
+-			let e = ki.value, t = Ai.value;
+-			return z.value.groups.map((n) => {
+-				if (t && t.moved && t.name === n.name) return {
+-					...n,
+-					x: t.baseRegion.x,
+-					y: t.baseRegion.y,
+-					w: t.curW,
+-					h: t.curH
+-				};
+-				if (n.explicit) return e && e.moved && e.name === n.name ? {
+-					...n,
+-					x: e.baseRegion.x + e.dx,
+-					y: e.baseRegion.y + e.dy
+-				} : n;
+-				let r = n.members.map((e) => K.value.find((t) => t.id === e)).filter((e) => !!e);
+-				return {
+-					...n,
+-					...Me(r)
+-				};
+-			});
+-		}), looseGroups = t(() => {
+-			// 组框会不会「误伤」（本地补丁 2026-11-group-loose）。
+-			//
+-			// 组区域 = 成员包围盒 + 内边距（`Me`），而这个矩形是**布局之后**才算的
+-			// ——布局求解器 `b(boxes, relations)` 根本不知道有组，所以「只框住成员」
+-			// 不是不变量，只是成员恰好聚在一起时的巧合。跨两层的组必然盖住中间层。
+-			//
+-			// 判据取「非成员框的**中心**落在组区域内」：内边距只有 24/34px，用矩形
+-			// 相交会把紧贴的邻居全算成侵入（那样几乎每组都要降级）。
+-			let out = /* @__PURE__ */ new Set();
+-			if (V.value.size > 0) return out; // 折叠态：组成员不渲染，画布上不存在交错
+-			for (let g of fr.value) {
+-				let members = new Set(g.members ?? []);
+-				for (let box of K.value) {
+-					if (members.has(box.id)) continue;
+-					let cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+-					if (cx >= g.x && cx <= g.x + g.w && cy >= g.y && cy <= g.y + g.h) {
+-						out.add(g.name);
+-						break;
+-					}
+-				}
+-			}
+-			return out;
+-		}), pr = (e) => W.value !== null && !e.members.some((e) => tr.value.has(e));
+ 		function mr() {
+ 			if (G.value) {
+ 				if (layoutSavedFlag.value) return;
+@@ -2479,9 +2241,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 			for (let e of [
+ 				jr,
+ 				X,
+-				$,
+-				ki,
+-				Ai
++				$
+ 			]) {
+ 				let t = e.value?.raf;
+ 				t && cancelAnimationFrame(t);
+@@ -2642,190 +2402,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 			let r = L(), i = ve(n).filter((t) => Di(Oe(t).ref) !== e.toId);
+ 			wr(t.docPath, xe(n, i)), R(r), Z.value = null;
+ 		}
+-		let ki = g(null), Ai = g(null);
+-		function ji(e, t) {
+-			if (!q.value || e.button !== 0) return;
+-			e.preventDefault();
+-			let n = fr.value.find((e) => e.name === t.name);
+-			if (!n) return;
+-			let r = /* @__PURE__ */ new Map();
+-			for (let e of t.members) {
+-				let t = K.value.find((t) => t.id === e);
+-				t && r.set(e, {
+-					x: t.x,
+-					y: t.y
+-				});
+-			}
+-			ki.value = {
+-				name: t.name,
+-				startClientX: e.clientX,
+-				startClientY: e.clientY,
+-				lastClientX: e.clientX,
+-				lastClientY: e.clientY,
+-				scale: Ar(e.clientX, e.clientY).scale,
+-				basePositions: r,
+-				baseRegion: {
+-					x: n.x,
+-					y: n.y,
+-					w: n.w,
+-					h: n.h
+-				},
+-				dx: 0,
+-				dy: 0,
+-				moved: !1,
+-				raf: 0,
+-				panX: 0,
+-				panY: 0,
+-				before: L()
+-			}, k({
+-				move: Mi,
+-				end: Pi
+-			}), W.value = null;
+-		}
+-		function Mi(e) {
+-			let t = ki.value;
+-			t && (t.lastClientX = e.clientX, t.lastClientY = e.clientY, t.raf ||= requestAnimationFrame(Ni));
+-		}
+-		function Ni() {
+-			let e = ki.value;
+-			if (!e) return;
+-			e.raf = 0;
+-			let t = Mr(e.lastClientX, e.lastClientY, e.scale);
+-			e.panX += t.px, e.panY += t.py;
+-			let n = Math.round((e.lastClientX - e.startClientX) / e.scale + e.panX), r = Math.round((e.lastClientY - e.startClientY) / e.scale + e.panY);
+-			if (!e.moved && Math.hypot(n, r) < 3) return;
+-			let i = [...K.value.filter((t) => !e.basePositions.has(t.id)), ...fr.value.filter((t) => t.name !== e.name)], a = Lr({
+-				x: e.baseRegion.x + n,
+-				y: e.baseRegion.y + r,
+-				w: e.baseRegion.w,
+-				h: e.baseRegion.h
+-			}, i, e.scale, Pr), o = n + (a.dx ?? 0), s = r + (a.dy ?? 0);
+-			ki.value = {
+-				...e,
+-				dx: o,
+-				dy: s,
+-				moved: !0
+-			};
+-			for (let [t, n] of e.basePositions) dr(t, {
+-				x: n.x + o,
+-				y: n.y + s
+-			});
+-			Nr.value = a.dx !== void 0 || a.dy !== void 0 ? Rr({
+-				x: e.baseRegion.x + o,
+-				y: e.baseRegion.y + s,
+-				w: e.baseRegion.w,
+-				h: e.baseRegion.h
+-			}, i, Pr) : [];
+-		}
+-		function Pi() {
+-			A({
+-				move: Mi,
+-				end: Pi
+-			});
+-			let e = ki.value;
+-			if (ki.value = null, Nr.value = [], !e || (e.raf && cancelAnimationFrame(e.raf), !e.moved)) return;
+-			let t = z.value.groups.find((t) => t.name === e.name);
+-			if (t) {
+-				for (let n of t.members) {
+-					let t = z.value.boxes.find((e) => e.id === n), r = e.basePositions.get(n);
+-					if (!t || !r) continue;
+-					let i = Cr(t.docPath);
+-					i !== void 0 && wr(t.docPath, Ce(i, {
+-						x: r.x + e.dx,
+-						y: r.y + e.dy
+-					}));
+-				}
+-				if (t.explicit) {
+-					let n = Cr(t.holder);
+-					n !== void 0 && wr(t.holder, Se(n, je({
+-						name: t.name,
+-						x: e.baseRegion.x + e.dx,
+-						y: e.baseRegion.y + e.dy,
+-						w: e.baseRegion.w,
+-						h: e.baseRegion.h
+-					})));
+-				}
+-				R(e.before);
+-			}
+-		}
+-		function Fi(e, t) {
+-			if (!q.value || e.button !== 0) return;
+-			e.preventDefault();
+-			let n = fr.value.find((e) => e.name === t.name);
+-			if (!n) return;
+-			let r = t.members.map((e) => K.value.find((t) => t.id === e)).filter((e) => !!e), i = Math.max(...r.map((e) => e.x + e.w)), a = Math.max(...r.map((e) => e.y + e.h));
+-			Ai.value = {
+-				name: t.name,
+-				startClientX: e.clientX,
+-				startClientY: e.clientY,
+-				lastClientX: e.clientX,
+-				lastClientY: e.clientY,
+-				scale: Ar(e.clientX, e.clientY).scale,
+-				baseRegion: {
+-					x: n.x,
+-					y: n.y,
+-					w: n.w,
+-					h: n.h
+-				},
+-				memberIds: new Set(t.members),
+-				minW: Math.max(48, i - n.x + 24),
+-				minH: Math.max(48, a - n.y + 24),
+-				curW: n.w,
+-				curH: n.h,
+-				moved: !1,
+-				raf: 0,
+-				before: L()
+-			}, k({
+-				move: Ii,
+-				end: Ri
+-			}), W.value = null;
+-		}
+-		function Ii(e) {
+-			let t = Ai.value;
+-			t && (t.lastClientX = e.clientX, t.lastClientY = e.clientY, t.raf ||= requestAnimationFrame(Li));
+-		}
+-		function Li() {
+-			let e = Ai.value;
+-			if (!e) return;
+-			e.raf = 0;
+-			let t = (e.lastClientX - e.startClientX) / e.scale, n = (e.lastClientY - e.startClientY) / e.scale;
+-			if (!e.moved && Math.hypot(t, n) < 3) return;
+-			let r = Math.round(e.baseRegion.w + t), i = Math.round(e.baseRegion.h + n), a = [...K.value.filter((t) => !e.memberIds.has(t.id)), ...fr.value.filter((t) => t.name !== e.name)], o = Lr({
+-				x: e.baseRegion.x,
+-				y: e.baseRegion.y,
+-				w: r,
+-				h: i
+-			}, a, e.scale, Fr), s = Math.max(e.minW, Math.round(r + (o.dx ?? 0))), c = Math.max(e.minH, Math.round(i + (o.dy ?? 0)));
+-			Ai.value = {
+-				...e,
+-				curW: s,
+-				curH: c,
+-				moved: !0
+-			}, Nr.value = o.dx !== void 0 || o.dy !== void 0 ? Rr({
+-				x: e.baseRegion.x,
+-				y: e.baseRegion.y,
+-				w: s,
+-				h: c
+-			}, a, Fr) : [];
+-		}
+-		function Ri() {
+-			A({
+-				move: Ii,
+-				end: Ri
+-			});
+-			let e = Ai.value;
+-			if (Ai.value = null, Nr.value = [], !e || (e.raf && cancelAnimationFrame(e.raf), !e.moved)) return;
+-			let t = z.value.groups.find((t) => t.name === e.name);
+-			if (!t) return;
+-			let n = Cr(t.holder);
+-			n !== void 0 && (wr(t.holder, Se(n, je({
+-				name: t.name,
+-				x: e.baseRegion.x,
+-				y: e.baseRegion.y,
+-				w: e.curW,
+-				h: e.curH
+-			}))), R(e.before));
+-		}
+ 		function zi(e) {
+ 			if (N.value.has(e.docPath)) {
+ 				let t = L();
+@@ -3088,12 +2664,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 						title: "把这些坐标写回各文件参数区",
+ 						onClick: saveRelayout
+ 					}, "💾 保存布局", -2)) : r("", !0),
+-					z.value.groups.length ? (h(), i("button", {
+-						key: 2,
+-						class: "pd-back-btn",
+-						title: V.value.size ? "展开全部分组" : "折叠全部分组",
+-						onClick: Je
+-					}, v(V.value.size ? "⊞ 展开分组" : "⊟ 折叠分组"), 9, wt)) : r("", !0)
+ 				], 64)),
+ 				a("button", {
+ 					class: "pd-back-btn pd-search-btn",
+@@ -3173,7 +2743,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 					ref_key: "stageEl",
+ 					ref: kr,
+ 					class: d(["pd-graph-stage", {
+-						"pd-graph-stage--dragging": jr.value?.moved || X.value || $.value || ki.value?.moved || Ai.value?.moved,
++						"pd-graph-stage--dragging": jr.value?.moved || X.value || $.value,
+ 						"pd-graph-stage--editing": q.value,
+ 						"pd-graph-stage--tool-link": q.value && J.value === "link",
+ 						"pd-graph-stage--tool-node": q.value && J.value === "node"
+@@ -3198,36 +2768,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 						Z.value = null;
+ 					}
+ 				}, [
+-					(h(!0), i(e, null, _(lr.value, (e) => (h(), i("div", {
+-						key: "group-" + e.name,
+-						class: d(["pd-doc-group", { "pd-dim": pr(e), "pd-doc-group--loose": looseGroups.value.has(e.name) }]),
+-						style: f({
+-							left: `${e.x}px`,
+-							top: `${e.y}px`,
+-							width: `${e.w}px`,
+-							height: `${e.h}px`
+-						})
+-					}, [a("span", {
+-						class: "pd-doc-group__label",
+-						title: q.value ? `拖动移动整组「${e.name}」；点击折叠` : `点击折叠「${e.name}」`,
+-						role: "button",
+-						tabindex: "0",
+-						"data-nm-no-pan": "",
+-						onPointerdown: (t) => ji(t, e),
+-						onClick: C((t) => qe(e.name), ["stop"]),
+-						onKeydown: [S(C((t) => qe(e.name), ["stop", "prevent"]), ["enter"]), S(C((t) => qe(e.name), ["stop", "prevent"]), ["space"])]
+-					}, [o(v(e.name) + " ", 1), u[20] ||= a("span", {
+-						class: "pd-doc-group__collapse",
+-						"aria-hidden": "true"
+-					}, "⊟", -1)], 40, kt), q.value ? (h(), i("button", {
+-						key: 0,
+-						type: "button",
+-						class: "pd-doc-group__resize",
+-						"aria-label": `调整组「${e.name}」的区域尺寸`,
+-						title: "拖动调整区域尺寸",
+-						"data-nm-no-pan": "",
+-						onPointerdown: C((t) => Fi(t, e), ["stop"])
+-					}, null, 40, At)) : r("", !0)], 6))), 128)),
+ 					lt.value.length || oi.value ? (h(), i("svg", {
+ 						key: 0,
+ 						class: "pd-relation-layer",
+@@ -3292,27 +2832,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 							y2: e.axis === "x" ? e.end : e.pos
+ 						}, null, 8, It))), 128))
+ 					], 8, jt)) : r("", !0),
+-					(h(!0), i(e, null, _(or.value, (e) => (h(), i("button", {
+-						key: e.id,
+-						type: "button",
+-						class: "pd-group-node",
+-						style: f({
+-							left: `${e.x}px`,
+-							top: `${e.y}px`,
+-							width: `${e.w}px`,
+-							height: `${e.h}px`
+-						}),
+-						"aria-label": `展开分组 ${e.name}（${e.memberCount} 篇文档）`,
+-						title: `${e.name}（${e.memberCount} 篇）— 点击展开`,
+-						"data-nm-no-pan": "",
+-						onClick: C((t) => qe(e.name), ["stop"]),
+-						onDblclick: C((t) => Ye(e.id), ["stop"]),
+-						onKeydown: S(C((t) => qe(e.name), ["stop", "prevent"]), ["enter"])
+-					}, [
+-						a("span", Rt, v(e.name), 1),
+-						a("span", zt, v(e.memberCount) + " 篇", 1),
+-						u[22] ||= a("span", { class: "pd-group-node__hint" }, "⊞ 点击展开", -1)
+-					], 44, Lt))), 128)),
+ 					(h(!0), i(e, null, _(st.value, (t) => (h(), i("div", {
+ 						key: t.id,
+ 						class: d(["pd-doc-box", [`pd-doc-box--d${Math.min(t.depth, 3)}`, {

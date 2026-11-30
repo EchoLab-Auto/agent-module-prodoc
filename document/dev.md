@@ -2,7 +2,6 @@
 prodoc: true
 id: dev
 title: 开发与测试
-group: 交付
 ---
 
 # 开发与测试
@@ -29,7 +28,7 @@ PRODOC_FIXTURE=/tmp/fixture cargo test --test cli_parity -- --ignored --nocaptur
 CLI 的检查逻辑在 `prodoc-core/graph.ts` / `prodoc-cli/check.ts`，本仓在
 [`check.rs`](./check.md) 重实现了一份**图结构子集**。复刻必然有分叉风险，所以：
 
-1. 边界刻意划死（group 几何冲突不做）
+1. 边界刻意划死（只做结构与连通性，不做"画得像不像"）
 2. 每条解析规则都对着源码逐条抄（参数区起点、值类型判定、引用归一化）
 3. 有对照入口，且文件头记录实测结论
 
@@ -69,8 +68,9 @@ prodoc_check /root/work/agent-module-prodoc/document
 
 检查项的完整列表见 [文档图检查](./check.md)。写文档时最容易踩的两条：
 
-- **多父**：一篇文档只应被一个 `link` 指向（`check` 不查多父，只能 `grep` 数入度）
-- **分组必须连通**：组框几何 = 成员外接矩形，成员被排到不同层会把别的文档框进来
+- **多父**：一篇文档只应被一个 `link` 指向（`check` 的 `multi-parent` 会报）
+- **跨层布局的间距**：同一层相邻框间距不小于 `gapX`（默认 64），跨层靠层间间距，
+  手写坐标时不要试图让跨层的框贴在一起
 
 ## 提交前清单
 

@@ -49,23 +49,38 @@ describe('补丁 2026-11-pan-feel（画布平移手感）', () => {
     expect(renderer).toContain('if (e.ctrlKey || e.metaKey) return;');
   });
 });
-describe('补丁 2026-11-group-loose（组框误伤时降级）', () => {
-  it('算出了「组区域里有非成员框」的集合，且折叠态不启用', () => {
-    expect(renderer).toContain('looseGroups = t(() =>');
-    // 判据是中心点，不是矩形相交：内边距只有 24/34px，相交会误伤一圈邻居。
-    expect(renderer).toContain('let cx = box.x + box.w / 2, cy = box.y + box.h / 2;');
-    // 折叠态：组成员不渲染，画布上不存在交错，不该降级（否则超节点也没了）。
-    expect(renderer).toContain('if (V.value.size > 0) return out;');
+describe('补丁 2026-11-drop-group（删除 `group` 字段）', () => {
+  it('渲染器不再解析 group，也不再产出分组区域或超节点', () => {
+    // 删除型守卫：升级 vendor 覆盖 dist 时分组会整块复活，而画布照旧能打开
+    // ——只有这里会红。行为层还有一条：`tests/renderer-smoke.test.ts` 真挂载
+    // 渲染器，断言带 `group:` 的文档不产生 `.pd-doc-group`。
+    expect(renderer).not.toContain('pd-doc-group');
+    expect(renderer).not.toContain('pd-group-node');
+    expect(renderer).not.toContain('collapsedGroups');
+    expect(renderer).not.toContain('groupNodes');
+    expect(renderer).not.toContain('looseGroups');
+    expect(css).not.toContain('pd-doc-group');
+    expect(css).not.toContain('pd-group-node');
   });
 
-  it('模板按组名打 loose class', () => {
-    expect(renderer).toContain('"pd-doc-group--loose": looseGroups.value.has(e.name)');
+  it('prodoc-core 不再认识 group：`buildDocGraph` 不产出 groups', () => {
+    const core = readFileSync(
+      fileURLToPath(new URL('../vendor/prodoc-core/search-AsFgefFm.js', import.meta.url)),
+      'utf8',
+    );
+    expect(core).not.toContain('groupNodes');
+    expect(core).not.toContain('"group"');
+    // 导出面也收窄了：曾经导出的 group 工具全部消失。
+    expect(core).not.toMatch(/GROUP_(PAD|LABEL_H|NODE_PREFIX)/);
   });
 
-  it('loose 时去掉虚线矩形与尺寸手柄，但保留组名 chip 的点击', () => {
-    expect(css).toContain('.pd-doc-group--loose{border-color:transparent;background:none;pointer-events:none}');
-    expect(css).toContain('.pd-doc-group--loose .pd-doc-group__label{pointer-events:auto');
-    expect(css).toContain('.pd-doc-group--loose .pd-doc-group__resize{display:none}');
+  it('删的是分组，框 / 连线 / 层级窗口仍在', () => {
+    // 反向断言：防「删多了」。这三样是图的最小骨架；层级过滤是另一项能力，
+    // 误删会让顶栏下拉变成点了没反应的死控件。
+    expect(renderer).toContain('pd-doc-box');
+    expect(renderer).toContain('pd-relation');
+    expect(renderer).toContain('maxDepth: {}');
+    expect(renderer).toContain('hiddenTails(t.id) ?');
   });
 });
 describe('补丁 2026-11-depth-window（层级窗口）', () => {
@@ -75,11 +90,13 @@ describe('补丁 2026-11-depth-window（层级窗口）', () => {
     expect(renderer).toContain('if (!limit || !Number.isFinite(limit) || limit <= 0) return e;');
   });
 
-  it('过滤发生在折叠（ct）之前：布局真的少算节点，不是藏起来留空洞', () => {
-    const depth = renderer.indexOf('hiddenTail');
-    const collapse = renderer.indexOf('Ke = t(() => ct({');
-    expect(depth).toBeGreaterThan(0);
-    expect(collapse).toBeGreaterThan(depth);
+  it('过滤发生在布局之前：布局真的少算节点，不是藏起来留空洞', () => {
+    // 过滤时顺带统计 `hiddenTail`（被藏起来的子文档数），它必须落在**布局调用**
+    // 之前——否则图按全量算过一遍再隐藏，画布上会留下空洞。
+    const filter = renderer.indexOf('hiddenTail.set(');
+    const layout = renderer.indexOf('Te(e.map((e) => ({');
+    expect(filter).toBeGreaterThan(0);
+    expect(layout).toBeGreaterThan(filter);
   });
 
   it('可见框上标出被藏起来的子节点数（+N）', () => {
@@ -133,10 +150,9 @@ describe('补丁 2026-11-drop-blocks（删除「分块」概念）', () => {
   });
 
   it('删掉的只是分块，框与连线的实现仍在', () => {
-    // 反向断言：防止"删多了"。这三样是图的最小骨架，任何一条消失都说明补丁
+    // 反向断言：防止"删多了"。这两样是图的最小骨架，任何一条消失都说明补丁
     // 越界了（曾经的风险是连同 vnode 常量一起误删相邻定义）。
     expect(renderer).toContain('pd-doc-box');
     expect(renderer).toContain('pd-relation');
-    expect(renderer).toContain('pd-doc-group');
   });
 });

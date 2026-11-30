@@ -116,7 +116,6 @@ export interface ProDocReportEvent {
   stats?: {
     documents?: number;
     relations?: number;
-    groups?: number;
     errors?: number;
     warnings?: number;
   };

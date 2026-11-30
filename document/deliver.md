@@ -2,7 +2,6 @@
 prodoc: true
 id: deliver
 title: 交付形态
-group: 交付
 link: ["panel-ui | 面板 UI", "host | 宿主接线", "dev | 开发与测试"]
 ---
 
@@ -40,7 +39,7 @@ Core 只保留**通用接线**：依赖、内置模块登记、配置、工具�
 
 ## 技能随模块走
 
-`prodoc-format` 讲的是 ProDoc 的文档图模型（目录即图、文件即框、参数区、`link`、`group`）。
+`prodoc-format` 讲的是 ProDoc 的文档图模型（目录即图、文件即框、参数区、`link`）。
 渲染与解析都由本 crate 实现，格式规范自然归它：放在 Core 的技能目录里，规范改了却忘了同步
 Core 就是一次静默的误导。
 

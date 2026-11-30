@@ -84,9 +84,6 @@ function o(e, t, r) {
 function s(e, t) {
 	return o(e, "link", t.length > 0 ? `link: [${t.map(a).join(", ")}]` : null);
 }
-function c(e, t) {
-	return o(e, "group", t === null ? null : `group: ${a(t)}`);
-}
 function l(e, t) {
 	let r = Object.entries(t).filter((e) => (e[0] === "x" || e[0] === "y") && typeof e[1] == "number" && Number.isFinite(e[1]));
 	if (r.length === 0) return e;
@@ -681,15 +678,14 @@ function b(e, t, n = {}, r) {
 }
 //#endregion
 //#region src/graph.ts
-var x = 220, S = 96, C = 6, w = 24, T = 34, E = /* @__PURE__ */ new Set([
+var x = 220, S = 96, C = 6, E = /* @__PURE__ */ new Set([
 	"id",
 	"title",
 	"x",
 	"y",
 	"w",
 	"h",
-	"link",
-	"group"
+	"link"
 ]);
 function D(e) {
 	return typeof e == "number" && Number.isFinite(e) ? e : void 0;
@@ -720,45 +716,6 @@ function j(e) {
 		t += ` | ${n}>${r}`;
 	}
 	return t;
-}
-var M = /^(.*)\s*@\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
-function N(e) {
-	let t = e.match(M);
-	return !t || !t[1].trim() ? { name: e.trim() } : {
-		name: t[1].trim(),
-		geo: {
-			x: Number(t[2]),
-			y: Number(t[3]),
-			w: Number(t[4]),
-			h: Number(t[5])
-		}
-	};
-}
-function P(e) {
-	let { name: t, x: n, y: r, w: i, h: a } = e;
-	return [
-		n,
-		r,
-		i,
-		a
-	].every((e) => typeof e == "number" && Number.isFinite(e)) ? `${t} @ ${n}, ${r}, ${i}, ${a}` : t;
-}
-function F(e, t) {
-	if (t) return { ...t };
-	if (e.length === 0) return {
-		x: 0,
-		y: 0,
-		w: 0,
-		h: 0
-	};
-	let n = Infinity, r = Infinity, i = -Infinity, a = -Infinity;
-	for (let t of e) n = Math.min(n, t.x), r = Math.min(r, t.y), i = Math.max(i, t.x + t.w), a = Math.max(a, t.y + t.h);
-	return {
-		x: n - 24,
-		y: r - 34,
-		w: i - n + 48,
-		h: a - r + 34 + 24
-	};
 }
 function I(e) {
 	let t = null;
@@ -847,19 +804,10 @@ function re(e) {
 			h: p,
 			attrs: m
 		};
-		if (o.set(l, {
+		o.set(l, {
 			rawX: D(t.x),
 			rawY: D(t.y)
-		}), t.group !== void 0) {
-			let e = (Array.isArray(t.group) ? t.group : [t.group]).map((e) => typeof e == "string" ? e : typeof e == "number" ? String(e) : "").filter((e) => e.trim() !== "");
-			if (e.length > 1 && i.push(`文档 "${l}" 声明了多个 group，仅取第一个 "${N(e[0]).name || e[0]}"`), e.length > 0) {
-				let { name: t, geo: n } = N(e[0]);
-				t && s.set(l, {
-					name: t,
-					geo: n
-				});
-			}
-		}
+		});
 		a.has(l) && i.push(`重复 id "${l}"：${a.get(l).docPath} 被 ${r} 覆盖`), a.set(l, h);
 	}
 	let c = [...a.values()], l = new Map(c.map((e) => [e.docPath, e])), u = [], d = /* @__PURE__ */ new Set();
@@ -912,22 +860,9 @@ function re(e) {
 	for (let e of c) e.depth = h.get(e.id) ?? 0;
 	ne(c, u, h, o);
 	let g = /* @__PURE__ */ new Map();
-	for (let e of c) {
-		let t = s.get(e.id);
-		if (!t) continue;
-		let n = g.get(t.name);
-		n || (n = { members: [] }, g.set(t.name, n)), n.members.push(e), t.geo && (n.geo ? (n.geo.x !== t.geo.x || n.geo.y !== t.geo.y || n.geo.w !== t.geo.w || n.geo.h !== t.geo.h) && i.push(`组 "${t.name}" 的显式几何被多个成员声明且不一致，取 ${n.holder} 的声明`) : (n.geo = t.geo, n.holder = e.docPath));
-	}
 	return {
 		boxes: c,
 		relations: u,
-		groups: [...g.entries()].map(([e, t]) => ({
-			name: e,
-			members: t.members.map((e) => e.id),
-			...F(t.members, t.geo),
-			explicit: t.geo !== void 0,
-			holder: t.holder ?? t.members[0].docPath
-		})),
 		warnings: [...new Set(i)]
 	};
 }
@@ -1323,73 +1258,6 @@ function ve(e, t) {
 	if (e !== "doc") return t.get(e)?.badge ?? e;
 }
 //#endregion
-//#region src/collapse.ts
-var ye = "\0group:";
-function be(e) {
-	return `${ye}${e}`;
-}
-function xe(e) {
-	return e.startsWith(ye);
-}
-function Se(e, t) {
-	let n = /* @__PURE__ */ new Map(), r = [], i = [];
-	for (let a of e.groups) {
-		if (!t.has(a.name) || a.members.length === 0) {
-			i.push(a);
-			continue;
-		}
-		let e = be(a.name);
-		r.push({
-			id: e,
-			name: a.name,
-			x: a.x,
-			y: a.y,
-			w: a.w,
-			h: a.h,
-			memberIds: [...a.members],
-			memberCount: a.members.length,
-			title: `${a.name}（${a.members.length} 篇）`
-		});
-		for (let t of a.members) n.set(t, e);
-	}
-	if (r.length === 0) return {
-		boxes: [...e.boxes],
-		groupNodes: [],
-		relations: [...e.relations],
-		expandedGroups: i,
-		redirect: n
-	};
-	let a = new Set(n.keys()), o = e.boxes.filter((e) => !a.has(e.id)), s = [], c = /* @__PURE__ */ new Set();
-	for (let t of e.relations) {
-		let e = n.get(t.from) ?? t.from, r = n.get(t.to) ?? t.to;
-		if (e === r) continue;
-		let i = `${e}->${r}`;
-		c.has(i) || (c.add(i), s.push({
-			...t,
-			id: i,
-			from: e,
-			to: r,
-			label: t.label
-		}));
-	}
-	return {
-		boxes: o,
-		groupNodes: r,
-		relations: s,
-		expandedGroups: i,
-		redirect: n
-	};
-}
-function Ce(e) {
-	return {
-		id: e.id,
-		w: e.w,
-		h: e.h,
-		fixedX: e.x,
-		fixedY: e.y
-	};
-}
-//#endregion
 //#region src/search.ts
 var Q = {
 	title: 1e3,
@@ -1487,5 +1355,5 @@ function Oe(e) {
 	return t.map((e) => n.get(e));
 }
 //#endregion
-export { P as A, n as B, H as C, w as D, T as E, z as F, c as H, b as I, g as L, F as M, N, C as O, A as P, h as R, ue as S, x as T, s as U, i as V, l as W, U as _, Se as a, ce as b, xe as c, ve as d, pe as f, le as g, me as h, ye as i, j, re as k, de as l, ge as m, Oe as n, Ce as o, he as p, De as r, be as s, Te as t, _e as u, se as v, S as w, Z as x, K as y, r as z };
+export { n as B, H as C, z as F, b as I, g as L, C as O, A as P, h as R, ue as S, x as T, s as U, i as V, l as W, U as _, ce as b, ve as d, pe as f, le as g, me as h, j, re as k, de as l, ge as m, Oe as n, he as p, De as r, Te as t, _e as u, se as v, S as w, Z as x, K as y, r as z };
 

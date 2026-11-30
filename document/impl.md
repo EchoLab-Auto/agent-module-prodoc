@@ -2,7 +2,6 @@
 prodoc: true
 id: impl
 title: 代码结构
-group: 实现
 link: ["scan | 扫描与上限", "write | 写盘与冲突", "check | 文档图检查"]
 ---
 

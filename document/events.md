@@ -2,7 +2,6 @@
 prodoc: true
 id: events
 title: 事件协议
-group: 接口契约
 ---
 
 # 事件协议
