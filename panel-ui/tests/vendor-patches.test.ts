@@ -21,6 +21,29 @@ const css = readFileSync(
   'utf8',
 );
 
+describe('补丁 2026-11-box-title-scale（标题随卡片缩放）', () => {
+  it('卡片成为容器，标题字号用容器查询单位而不是写死的绝对值', () => {
+    // 三件事缺一不可：容器 → 单位有意义；clamp → 两端有界；回退值 → 旧环境不退回 15px。
+    expect(css).toContain('container-type:inline-size');
+    expect(css).toContain('clamp(15px,8.65cqw,20px)');
+    expect(css).toContain('font-size:17px;font-size:clamp(15px,8.65cqw,20px)');
+  });
+
+  it('覆盖段真的在（不是只改了上游那一处）', () => {
+    // 上游 `.pd-doc-box__title` 里的 15px 仍然存在——覆盖段必须在它之后，
+    // 靠层叠赢。这条断言防的是「升级 vendor 时把补丁段一起覆盖掉」：
+    // 那时剩下的是一个能打开、但字号退回 15px 的画布。
+    const fallback = css.indexOf('font-size:17px;font-size:clamp(15px,8.65cqw,20px)');
+    const upstream = css.indexOf('font-size:15px;font-weight:600');
+    expect(upstream).toBeGreaterThan(0);
+    expect(fallback).toBeGreaterThan(upstream);
+  });
+
+  it('内边距收紧，字号变大后每行不少截字', () => {
+    expect(css).toContain('container-type:inline-size;padding:9px 10px');
+  });
+});
+
 describe('补丁 2026-11-relayout-save（分层重排落盘）', () => {
   it('「💾 保存布局」的落盘出口还在', () => {
     // `saveRelayout` 是补丁新增的函数名，上游没有。
