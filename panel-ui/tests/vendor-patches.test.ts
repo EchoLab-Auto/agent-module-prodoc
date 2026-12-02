@@ -21,6 +21,28 @@ const css = readFileSync(
   'utf8',
 );
 
+describe('补丁 2026-11-flow-axis（树往哪个方向长）', () => {
+  it('组件接受 direction，且不带坐标的图仍按上游默认自上而下', () => {
+    expect(renderer).toContain('direction: {}');
+    // 判据的第一条件是「层内紧、层间松」，不足三层就退回默认，不猜。
+    expect(renderer).toContain('if (boxes.length < 3) return "tb";');
+    expect(renderer).toContain('if (layers.size < 2) return "tb";');
+  });
+
+  it('路由的出入边随流向换轴：lr 走右进左，tb 走出底进顶', () => {
+    expect(renderer).toContain('F = e.direction === "lr"');
+    expect(renderer).toContain('F ? e.from.x + e.from.w <= e.to.x || e.to.x + e.to.w <= e.from.x : e.from.y + e.from.h <= e.to.y');
+    expect(renderer).toContain('i ? F ? "right" : "bottom" : t.fromSide');
+  });
+
+  it('重排按流向转置：层轴落在 x 上时，间距按真实宽高留', () => {
+    expect(renderer).toContain('let lr = n.direction === "lr"');
+    // 序轴按 w 排、层轴按 h 排 → 输入互换，输出再换回。
+    expect(renderer).toContain('w: e.h,\n\t\t\th: e.w,');
+    expect(renderer).toContain('if (lr) for (let [n, v] of ye) ye.set(n, {');
+  });
+});
+
 describe('补丁 2026-11-box-title-scale（标题随卡片缩放）', () => {
   it('卡片成为容器，标题字号用容器查询单位而不是写死的绝对值', () => {
     // 三件事缺一不可：容器 → 单位有意义；clamp → 两端有界；回退值 → 旧环境不退回 15px。

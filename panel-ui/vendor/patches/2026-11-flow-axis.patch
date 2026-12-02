@@ -1,0 +1,115 @@
+diff --git a/panel-ui/vendor/prodoc-renderer/index.js b/panel-ui/vendor/prodoc-renderer/index.js
+index d25db68..0459c3b 100644
+--- a/panel-ui/vendor/prodoc-renderer/index.js
++++ b/panel-ui/vendor/prodoc-renderer/index.js
+@@ -212,7 +212,22 @@ function P(e, t) {
+ 	return n;
+ }
+ function Te(e, t, n = {}, r) {
+-	let i = n.padding ?? 48, a = n.gapX ?? 80, o = n.gapY ?? 72, s = n.iterations ?? 4, c = n.avoidFixed ?? !0, l = n.wrapThreshold ?? Infinity;
++	// 横向流向（本地补丁 2026-11-flow-axis）：算法本身只认「层轴 = y、序轴 = x」。
++	// 转成「层轴 = x」不需要改算法，只需要**转置输入、再转置输出**：
++	// 序轴按 w 排、层轴按 h 排，所以输入互换 w/h（间距才按真实尺寸算），
++	// 输出的坐标与虚拟节点拐点一起换回 x/y。gapX/gapY 也跟着换，
++	// 这样它们始终是「水平间距」「垂直间距」，不随流向改含义。
++	let lr = n.direction === "lr", i = n.padding ?? 48, a = n.gapX ?? 80, o = n.gapY ?? 72, s = n.iterations ?? 4, c = n.avoidFixed ?? !0, l = n.wrapThreshold ?? Infinity;
++	if (lr) {
++		a = [o, o = a][0];
++		e = e.map((e) => ({
++			...e,
++			w: e.h,
++			h: e.w,
++			fixedX: e.fixedY,
++			fixedY: e.fixedX
++		}));
++	}
+ 	new Map(e.map((e) => [e.id, e]));
+ 	let u = e.map((e) => e.id), d = we(u, t, r), f = u.filter((e) => !t.some((t) => t.to === e)), p = /* @__PURE__ */ new Map();
+ 	for (let t of e) p.set(t.id, {
+@@ -581,6 +596,14 @@ function Te(e, t, n = {}, r) {
+ 			};
+ 		});
+ 	}
++	if (lr) for (let [n, v] of ye) ye.set(n, {
++		x: v.y,
++		y: v.x
++	});
++	if (lr) for (let arr of h.values()) for (let pt of arr) {
++		let x = pt.y;
++		pt.y = pt.x, pt.x = x;
++	}
+ 	return {
+ 		positions: ye,
+ 		layers: d,
+@@ -847,7 +870,7 @@ var B = (e) => Math.round(e * 100) / 100, We = (e) => {
+ 				y: i.y + a.y
+ 			}
+ 		};
+-	}, i = e.from.y + e.from.h <= e.to.y || e.to.y + e.to.h <= e.from.y, a = e.fromSide ?? (i ? "bottom" : t.fromSide), o = e.toSide ?? (i ? "top" : t.toSide), { p1: s, p2: c, start: l, end: u } = r(a, o), d = Ge(l, u, s, n).map((e) => ({
++	}, F = e.direction === "lr", i = F ? e.from.x + e.from.w <= e.to.x || e.to.x + e.to.w <= e.from.x : e.from.y + e.from.h <= e.to.y || e.to.y + e.to.h <= e.from.y, a = e.fromSide ?? (i ? F ? "right" : "bottom" : t.fromSide), o = e.toSide ?? (i ? F ? "left" : "top" : t.toSide), { p1: s, p2: c, start: l, end: u } = r(a, o), d = Ge(l, u, s, n).map((e) => ({
+ 		x: e.x + (l.x - s.x),
+ 		y: e.y + (l.y - s.y)
+ 	}));
+@@ -1335,7 +1358,8 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 		plugins: {},
+ 		edgeRouter: {},
+ 		nodeRenderers: {},
+-		maxDepth: {}
++		maxDepth: {},
++		direction: {}
+ 	},
+ 	emits: ["navigate", "save"],
+ 	setup(c, { emit: se }) {
+@@ -1508,6 +1532,33 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 				relations: e.relations.filter((r) => keep.has(r.from) && keep.has(r.to))
+ 			};
+ 		}), B = (e) => e.nodeType ?? "doc", We = (e) => at(B(e), Be.value.nodeTypes), Ge = (e) => O.nodeRenderers?.[B(e)];
++		let flow = t(() => {
++			// 流向轴（本地补丁 2026-11-flow-axis）：树往哪个方向长。
++			//
++			// 这件事只有坐标知道——分层布局既可以写在 y 上（自上而下，上游默认），
++			// 也可以写在 x 上（自左向右）。判据不是「x/y 谁跨度大」，而是**层内的
++			// 离散与层间的跨度之比**：流向轴的特征是同层的框挤在同一处、不同层分开；
++			// 另一个轴上同层的框本身就散开。比值不够悬殊（手绘散点、只有一层）时
++			// 退回上游默认，不猜。
++			if (O.direction) return O.direction === "lr" ? "lr" : "tb";
++			let boxes = z.value.boxes.filter((b) => typeof b.x === "number" && typeof b.y === "number");
++			if (boxes.length < 3) return "tb";
++			let layers = /* @__PURE__ */ new Map();
++			for (let b of boxes) {
++				let d = typeof b.depth === "number" ? b.depth : 0;
++				layers.has(d) ? layers.get(d).push(b) : layers.set(d, [b]);
++			}
++			if (layers.size < 2) return "tb";
++			let score = (axis) => {
++				let between = [], within = 0;
++				for (let list of layers.values()) {
++					let vals = list.map((b) => b[axis]), mean = vals.reduce((a, b) => a + b, 0) / vals.length;
++					between.push(mean), within += vals.reduce((s, v) => s + Math.abs(v - mean), 0) / vals.length;
++				}
++				return (Math.max(...between) - Math.min(...between)) / (within / layers.size + 1);
++			};
++			return score("x") >= score("y") * 1.5 ? "lr" : "tb";
++		});
+ 		let Xe = t(() => Object.fromEntries(Object.entries(O.files).map(([e, t]) => [e, ge(t).body])));
+ 		b(() => z.value.warnings, (e) => e.forEach((e) => console.warn("[ProDoc]", e)), { immediate: !0 });
+ 		let Ze = g({
+@@ -1739,6 +1790,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 				let c = a.fromSide, l = a.toSide;
+ 				t && t.edgeId === a.id && (t.which === "from" ? c = t.side : l = t.side);
+ 				let u = n({
++					direction: flow.value,
+ 					from: {
+ 						x: o.x,
+ 						y: o.y,
+@@ -1814,7 +1866,9 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 			})), cr.value.map((e) => ({
+ 				from: e.from,
+ 				to: e.to
+-			})), {}), n = new Map(t.positions);
++			})), {
++				direction: flow.value
++			}), n = new Map(t.positions);
+ 			if (q.value) for (let e of M.value.keys()) {
+ 				let t = z.value.boxes.find((t) => t.docPath === e);
+ 				t && n.delete(t.id);
