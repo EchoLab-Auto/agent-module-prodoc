@@ -59,6 +59,26 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+/**
+ * 图头部不该有主题开关（2026-12 补丁 `drop-theme-toggle` 的运行时守卫）。
+ *
+ * 文本断言（`vendor-patches.test.ts`）只能证明"产物里没有那个字符串"；
+ * 这条真挂载一次，证明**头部还在、开关不在**。两者缺一：
+ * 只做文本断言时，若某次升级把开关换了个组件名写回来，文本断言会漏；
+ * 只做运行时断言时，若整段头部被删（画布仍能渲染），就没人发现工具栏没了。
+ */
+describe('图头部：工具栏在，主题开关不在', () => {
+  it('渲染出图头部与工具栏按钮，但没有任何主题开关', () => {
+    const host = mountViewer(tree('tb').files);
+    const header = host.querySelector('.pd-graph-header');
+    expect(header, '图头部必须存在（删补丁时不能把工具栏一起删掉）').toBeTruthy();
+    // 工具栏的稳定标志：至少有一个 pd-back-btn
+    expect(header!.querySelectorAll('.pd-back-btn').length).toBeGreaterThan(0);
+    // 主题开关（三态：浅/深/跟随系统）在整棵渲染树里都不该出现
+    expect(host.querySelectorAll('.nm-theme-toggle').length).toBe(0);
+  });
+});
+
 /** 取某条边的起点（`M x y` 的前两个数）。 */
 function startOf(host: HTMLElement, index = 0): { x: number; y: number } {
   const paths = [...host.querySelectorAll('.pd-relation path:not(.pd-relation-hit)')];

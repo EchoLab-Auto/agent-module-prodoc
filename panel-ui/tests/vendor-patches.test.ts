@@ -201,3 +201,18 @@ describe('补丁 2026-11-drop-blocks（删除「分块」概念）', () => {
     expect(renderer).toContain('pd-relation');
   });
 });
+
+describe('补丁 2026-12-drop-theme-toggle（删掉画布里的三态主题开关）', () => {
+  it('图头部不再渲染 NeumorphismThemeToggle（浅/深/跟随系统 三态）', () => {
+    // 面板顶栏已经有一个同样的三态主题钮（`ThemeToggleButton`，绑的是同一个
+    // `useTheme()`），画布里再挂一个就是**同一个控件的第二份**：位置在文档图
+    // 头部最右，看着像画布自己的开关，实际改的是全局主题。
+    expect(renderer).not.toContain('NeumorphismThemeToggle');
+  });
+
+  it('删的只是那个开关，图头部本身还在', () => {
+    // 反向断言，防"删多了"：把整段头部误删会让工具栏消失，而画布仍能渲染。
+    expect(renderer).toContain('pd-graph-header');
+    expect(renderer).toContain('pd-back-btn');
+  });
+});

@@ -7,8 +7,9 @@ vendor 时静默丢失。
 升级流程（见 `../../README.md`）覆盖 `index.js` / `index.css` 之前，先确认下面
 每一条在新产物里仍然需要；需要就把对应改动重放到新产物上。
 
-三份补丁的失效都有测试兜底：`tests/vendor-patches.test.ts` 给每处留一条文本
-断言，覆盖 dist 后 `npm test` 直接红。
+每一处补丁的失效都有测试兜底：`tests/vendor-patches.test.ts` 给每处留一条文本
+断言，覆盖 dist 后 `npm test` 直接红。**加补丁时必须同时加断言**——没有断言的
+补丁等于下次升级时必然丢掉的那一批。
 
 ## `2026-11-flow-axis.patch` — 树往哪个方向长
 
@@ -305,3 +306,30 @@ style，把一条 CSS 规则变成每个框一次计算，还会与用户手调�
 
 **升级 vendor 时**：这条补丁是**删除**，重放方式是"在新产物里找 `pd-doc-blocks-pop` 并
 清掉同样的东西"，`tests/vendor-patches.test.ts` 里有一条断言钉住"产物里不该再有 blocks"。
+
+## `2026-12-drop-theme-toggle.patch` — 删掉文档图头部的三态主题开关
+
+**症状**：打开文档群，图头部最右端多出一个三态开关（浅色 / 深色 / 跟随系统）。
+它看起来像画布自己的显示设置，点下去改的却是**整个面板**的主题。
+
+**原因**：这一段是上游渲染器自带的 demo 外壳残留——它原本是一个独立演示页，
+需要自己管主题，所以工具条尾部挂了 `NeumorphismThemeToggle`。集成进面板后，
+面板的顶栏已经有同一个控件（`ThemeToggleButton.vue`，绑的是同一个
+`useTheme()`），于是屏幕上出现了**同一个开关的两份**：一份在顶栏（该在的位置），
+一份在文档图头部（不该在的位置）。两份还互相同步——在画布里切主题，顶栏那个
+跟着变，更让人觉得"这里有个自己的设置"。
+
+**补丁内容**（`vendor/prodoc-renderer/index.js`）：
+
+- 删掉图头部（`pd-graph-header`）末尾那一次 `createVNode(NeumorphismThemeToggle, …)`
+  （连同它缓存的 `u[0]` 事件槽）；
+- 删掉 `@echolab-auto/ui-frame` 导入里随之不再使用的 `NeumorphismThemeToggle as T`。
+
+**为什么不改成"跟随面板、隐藏控件"**：控件已经绑的就是面板的 `useTheme()`，
+不存在"不同步"的问题——它唯一的毛病是**多出来的第二份**。留一个隐藏的挂载点
+只是把"多一个控件"换成"多一段死代码"，下次升级 vendor 又得重新判断它到底是
+不是还在起作用。
+
+**升级 vendor 时**：在新产物里搜 `NeumorphismThemeToggle`，图头部那次渲染删掉、
+导入里的别名一起去掉。`tests/vendor-patches.test.ts` 有两条断言：一条钉"不再
+出现这个组件"，一条反向钉"图头部本身还在"（防删过头把工具栏一起删了）。

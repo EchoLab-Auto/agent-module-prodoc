@@ -1,0 +1,25 @@
+diff --git a/panel-ui/vendor/prodoc-renderer/index.js b/panel-ui/vendor/prodoc-renderer/index.js
+index 0459c3b..424839e 100644
+--- a/panel-ui/vendor/prodoc-renderer/index.js
++++ b/panel-ui/vendor/prodoc-renderer/index.js
+@@ -1,5 +1,5 @@
+ import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, isRef as l, nextTick as u, normalizeClass as d, normalizeStyle as f, onBeforeUnmount as p, onMounted as m, openBlock as h, ref as g, renderList as _, resolveDynamicComponent as ee, toDisplayString as v, unref as y, vModelText as te, watch as b, withCtx as x, withDirectives as ne, withKeys as S, withModifiers as C } from "vue";
+-import { NeumorphismBadge as re, NeumorphismCanvas as ie, NeumorphismModal as w, NeumorphismPopover as ae, NeumorphismThemeToggle as T, NeumorphismToastProvider as E, useTheme as D, useTouchDevice as oe } from "@echolab-auto/ui-frame";
++import { NeumorphismBadge as re, NeumorphismCanvas as ie, NeumorphismModal as w, NeumorphismPopover as ae, NeumorphismToastProvider as E, useTheme as D, useTouchDevice as oe } from "@echolab-auto/ui-frame";
+ import { DocFlowCanvas as se, DocViewer as O, MarkdownEditor as ce, MarkdownRenderer as le, MarkdownRenderer as ue, writeFlowNodePosition as de } from "@echolab-auto/ui-frame/doc";
+ import "@echolab-auto/ui-frame/dist/style.css";
+ //#region src/composables/usePointerSession.ts
+@@ -2755,12 +2755,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 					}, 8, ["value"])])]),
+ 					content: x(() => [a("ul", Dt, [(h(!0), i(e, null, _(z.value.warnings, (e) => (h(), i("li", { key: e }, v(e), 1))), 128))])]),
+ 					_: 1
+-				})) : r("", !0),
+-				s(y(T), {
+-					modelValue: y(pe),
+-					"onUpdate:modelValue": u[0] ||= (e) => l(pe) ? pe.value = e : null,
+-					size: "small"
+-				}, null, 8, ["modelValue"])
++				})) : r("", !0)
+ 			])
+ 		]), a("div", Ot, [
+ 			U.value ? (h(), i("div", {
