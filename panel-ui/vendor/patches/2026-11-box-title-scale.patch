@@ -1,0 +1,16 @@
+diff --git a/panel-ui/vendor/prodoc-renderer/index.css b/panel-ui/vendor/prodoc-renderer/index.css
+index e2c34cd..63204cd 100644
+--- a/panel-ui/vendor/prodoc-renderer/index.css
++++ b/panel-ui/vendor/prodoc-renderer/index.css
+@@ -2,3 +2,11 @@
+ /*$vite$:1*/
+ /* 补丁 2026-11-depth-window：可见框上标出「还有 N 篇子文档被层级藏起」。 */
+ .pd-doc-box__tail{position:absolute;right:8px;bottom:6px;padding:0 6px;border-radius:8px;font-size:11px;line-height:16px;color:var(--nm-primary-color,#cdfa4e);background:color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 18%, transparent);pointer-events:none}
++/* 补丁 2026-11-box-title-scale：标题占卡片的比例放大。
++   上游把 15px 标题塞进 220x96 的卡，视觉上字只占卡内一小块。这里让字号随卡片
++   宽度缩放：220 宽的卡上是 17px（原 15px），窄卡不低于 15px，宽卡最多 20px。
++   第一行 font-size 是回退——运行环境不认识容器查询单位（cqw）时用它。
++   注意 cqw 相对的是**内容盒**（220 宽的卡是 197px：减去左右 padding 20 与边框 3），
++   不是卡片外框——所以系数是 17/197 而不是 17/220。 */
++.pd-doc-box{container-type:inline-size;padding:9px 10px}
++.pd-doc-box__title{font-size:17px;font-size:clamp(15px,8.65cqw,20px);line-height:1.35}

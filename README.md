@@ -10,7 +10,6 @@ ProDoc 文档群模块（EchoAgent 模块，**独立仓库交付**）。
 把一个 Markdown 目录读成 **ProDoc 文档图**所需的 `相对路径 → 全文` 映射，交给 Panel
 的文档画布（`DocGraphViewer`）渲染。布局、边路由、搜索、编辑在浏览器里，**读盘在
 Core**——Panel 是独立进程，没有文件系统权限模型，也不该为了看个文档去开文件接口。
-用文件接口。
 
 模块自身的文档在 [`document/`](document/index.md)——prodoc 格式的文档群，可用面板「文档」入口
 打开（或在 CLI 里 `echo-prodoc view ./document`）。
@@ -74,7 +73,7 @@ CLI 是一次性页面加载，超量顶多慢；本模块走 WS 推送，一个
 
 在 Rust 里重实现了一遍 CLI 的**图结构**检查（agent 不能在 Core 进程内起 Node 进程
 去跑 CLI），覆盖断链 / 自连 / 重复 id / 环（Tarjan SCC）/ 孤立 / 空正文 / 超长 /
-缺参数区 / 单轴坐标，外加两条**本模块独有**的规则：
+缺参数区 / 单轴坐标，外加一条**本模块独有**的规则：
 
 | 规则 | 判据 | 为什么需要 |
 |---|---|---|
@@ -169,12 +168,17 @@ PRODOC_FIXTURE=/tmp/fixture cargo test --test cli_parity -- --ignored --nocaptur
 同一 tag——同一进程里不能出现两份 `Box<dyn Module>`。本地联调框架改动时，把依赖临时
 换成 `path` 即可（`Cargo.toml` 里留了注释掉的写法）。
 
-Panel UI 扩展的构建与测试要从 Panel 的 `web/` 目录跑：
+Panel UI 扩展自己出产物（`panel-ui/` 里有独立 `vite.config.ts` / `vitest.config.ts`），
+不必借 Panel 的构建：
 
 ```bash
-PANEL_UI_EXTENSIONS=/abs/path/to/agent-module-prodoc/panel-ui npm run build
-PANEL_UI_EXTENSIONS=/abs/path/to/agent-module-prodoc/panel-ui npm test
+cd panel-ui
+npx vite build   # 产物在 dist/，CSS 内联进 index.js
+npm test         # vitest，配置见 vitest.config.ts
 ```
+
+改完把 `dist/` 同步到 Panel 的扩展目录
+（`~/.local/libexec/echo-agent-panel/web/panel-extensions/echo-agent.prodoc/`）。
 
 ## 许可
 

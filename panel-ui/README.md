@@ -14,14 +14,13 @@ PANEL_UI_EXTENSIONS="/path/to/crate-workspace/panel-ui:/path/to/agent-module-pro
 装好后 `~/.local/state/echo-agent-panel/ui-extensions` 会记住这份清单，后续更新自动沿用。
 
 ## 构建与测试
-## 构建与测试
 
 扩展自己出产物（固定名 `dist/index.js`，面板运行期按 Core 登记的路径 `import()`）：
 
 ```bash
 cd panel-ui
-npx vite build   # 产物在 dist/
-npm test         # 配置见 vitest.config.ts（只跑 tests/，纯函数层不需要 DOM）
+npx vite build   # 产物在 dist/；CSS 内联进 index.js（浏览器原生 ESM 不支持 import css）
+npm test         # vitest；纯函数用 node，挂载渲染器的两个文件各自声明 happy-dom
 ```
 
 ```text
@@ -66,9 +65,14 @@ npm test         # 配置见 vitest.config.ts（只跑 tests/，纯函数层不�
 - vendored 版本里的 `from '@echolab-auto/ui-frame'` / `from 'vue'` 会被解析到**面板自己
   那一份**——这正是我们要的：两份 ui-frame 会让 ThemeProvider 上下文与 CSS 变量打架。
 
-升级步骤：在 ProDoc 仓 `npm run build`，把 `dist/index.js`、`dist/index.css` 覆盖过来，
-删掉 `index.js` 末尾的 `//# sourceMappingURL=` 行（否则 vitest 会抱怨找不到 .map），
-再跑一遍 `npm run build` 与 `npm test`。
+升级步骤（**会丢掉本仓全部补丁，必须重放**）：
+
+1. 在 ProDoc 仓 `npm run build`，把 `dist/index.js` 覆盖到 `vendor/prodoc-renderer/`，
+   `dist/index.css` → `vendor/prodoc-renderer/index.css`；
+2. 删掉 `index.js` 末尾的 `//# sourceMappingURL=` 行（否则 vitest 会抱怨找不到 .map）；
+3. 按 `vendor/patches/README.md` **逐条重放补丁**——每节都写了改哪一处、为什么改；
+4. `cd panel-ui && npx vite build && npm test`。补丁漏掉的表现是 `tests/vendor-patches.test.ts`
+   直接红，`tests/renderer-smoke.test.ts` / `renderer-flow.test.ts` 会抓行为层的错。
 
 ## 它是**主区视图**，不是浮层（2026-11 起）
 

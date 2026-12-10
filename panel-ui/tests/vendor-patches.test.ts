@@ -8,7 +8,7 @@
 //!
 //! 所以每条补丁在这里留一条文本断言：覆盖 dist 后 `npm test` 直接红。
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -20,6 +20,31 @@ const css = readFileSync(
   fileURLToPath(new URL('../vendor/prodoc-renderer/index.css', import.meta.url)),
   'utf8',
 );
+
+describe('补丁台账本身（README ↔ .patch 一一对应）', () => {
+  // 这条规则是这一轮补上的：`box-title-scale` 改完只更新了 README 却没留 .patch
+  // 文件，而 `group-loose` 的 .patch 在功能删除后还留着——两个方向都错，且没有
+  // 任何东西会红。升级 vendor 时照着 README 重放，缺文件就漏一处；照着目录重放，
+  // 多出来的那一条会把已删功能加回来。
+  const dir = fileURLToPath(new URL('../vendor/patches/', import.meta.url));
+  const files = readdirSync(dir)
+    .filter((name) => name.endsWith('.patch'))
+    .map((name) => name.replace(/\.patch$/, ''))
+    .sort();
+  const sections = readFileSync(`${dir}README.md`, 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('## `'))
+    .map((line) => line.slice(4, line.indexOf('`', 4)).replace(/\.patch$/, ''))
+    .sort();
+
+  it('每个补丁文件都有对应的说明节', () => {
+    expect(files.filter((name) => !sections.includes(name))).toEqual([]);
+  });
+
+  it('每个说明节都有对应的补丁文件', () => {
+    expect(sections.filter((name) => !files.includes(name))).toEqual([]);
+  });
+});
 
 describe('补丁 2026-11-flow-axis（树往哪个方向长）', () => {
   it('组件接受 direction，且不带坐标的图仍按上游默认自上而下', () => {
