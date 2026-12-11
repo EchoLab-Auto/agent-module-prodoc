@@ -33,6 +33,7 @@
 pub mod bundle;
 pub mod check;
 pub mod commands;
+pub mod links;
 pub mod paths;
 pub mod write;
 

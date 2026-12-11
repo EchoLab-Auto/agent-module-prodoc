@@ -49,10 +49,22 @@ roots = ["/root/work/agent-module-prodoc"]
 
 ## 5. 工具转发壳
 
-宿主侧的工具 `prodoc_check` 是**转发壳**（`agent-module-loop` 的 `agent/prodoc_tool.rs`）：
-它按 `agent_module_prodoc::commands::CHECK_COMMAND` 分发，工具名与命令名共用常量，避免两处
-字面量漂移。回执用 `check::CheckReceipt`——宿主读的是同一个类型，字段改名会两侧一起编译
-失败，而不是让工具静默报告「0 个错误」。
+宿主侧有两个工具，都是**转发壳**（`agent-module-loop` 的 `agent/prodoc_tool.rs`）：
+
+| 工具 | 分发到 | 干什么 |
+|---|---|---|
+| `prodoc_check` | `commands::CHECK_COMMAND` | 检查文档图结构，回执排版后交给模型 |
+| `prodoc_docs` | `commands::DOCS_COMMAND` | 列文档清单 / 取某篇的[定位链接](./links.md) |
+
+工具名与命令名共用常量：两处写死字面量的话，一旦漂移，表现是"工具存在但永远说模块未
+启用"——而模块其实好好挂着。
+
+回执用**模块导出的具名类型**（`check::CheckReceipt`），宿主读的是同一个类型：字段改名会
+两侧一起编译失败，而不是让工具静默报告「0 个错误」。
+
+注册在组合根 `source/modules/core/src/main.rs`，紧跟 `t.set_package(…, MODULE_ID)`：包的
+归属必须一起打，否则关掉 prodoc 时这两个工具还留在模型可见面里——它们每次只会告诉模型
+"模块未启用"，把模型引向一个不存在的开关。
 
 ## 面板扩展
 

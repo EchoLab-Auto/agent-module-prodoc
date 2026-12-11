@@ -10,3 +10,8 @@
    不是卡片外框——所以系数是 17/197 而不是 17/220。 */
 .pd-doc-box{container-type:inline-size;padding:9px 10px}
 .pd-doc-box__title{font-size:17px;font-size:clamp(15px,8.65cqw,20px);line-height:1.35}
+
+/* 补丁 2026-12-focus-node：从聊天链接跳进来时，目标框高亮几秒。
+   没有它，画布只是"平移了一下"，用户要自己在一片框里找刚提到的那篇。 */
+.pd-doc-box--focus{outline:2px solid var(--nm-primary-color,#cdfa4e);outline-offset:2px;box-shadow:0 0 0 6px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 26%, transparent);animation:pd-focus-pulse 1.1s ease-out 2}
+@keyframes pd-focus-pulse{0%{box-shadow:0 0 0 2px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 40%, transparent)}100%{box-shadow:0 0 0 10px color-mix(in srgb, var(--nm-primary-color,#cdfa4e) 0%, transparent)}}

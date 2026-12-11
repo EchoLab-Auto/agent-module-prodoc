@@ -120,6 +120,19 @@ title: 面板 UI
 5 个选项的**文字**都在 DOM 里、选中后 `maxDepth` 真的传到了画布、点别处能收起——纯函数
 测试与 SSR 都证明不了这三件事。
 
+## 从聊天链接跳进来
+
+聊天正文里的定位链接（`#prodoc/…`）由模块的 `hooks.linkAction` 接住：解析 → 落一次性的
+意图（`link-intent.ts` 的单槽 + 版本号）→ `setMainView` 切到本文档视图。视图组件消费意图，
+必要时先 `openRoot` 换根，快照到达后把 `focusPath` / `focusRevision` 交给画布。
+
+这里只有一处与"普通打开"不同：**换根要等快照**。链接带的是根 + 相对路径，而"这篇在不在"
+要等 `prodoc.bundle` 到了才知道——在旧快照上找一个属于新根的路径必然找不到。所以意图会先
+挂成 `pendingFocus`，由 `entry.loading` 变 false 时消费。
+
+渲染器需要 `2026-12-focus-node` 补丁才能定位（`vendor/patches/`）。链路与失败处理见
+[定位链接与跳转](./links.md)。
+
 ## 构建与测试
 
 

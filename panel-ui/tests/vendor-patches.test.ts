@@ -241,3 +241,41 @@ describe('补丁 2026-12-drop-theme-toggle（删掉画布里的三态主题开�
     expect(renderer).toContain('pd-back-btn');
   });
 });
+
+describe('补丁 2026-12-focus-node（从聊天链接定位到某一篇）', () => {
+  it('组件接受 focusPath / focusRevision，并多一个 focused 事件', () => {
+    expect(renderer).toContain('focusPath: {},');
+    expect(renderer).toContain('focusRevision: {}');
+    expect(renderer).toContain('emits: ["navigate", "save", "focused"]');
+  });
+
+  it('定位在**全部框**里查（视口裁剪后的那批找不到屏幕外的框）', () => {
+    // `K` 是全部框（叠了拖拽偏移），`st` 是视口裁剪后的子集——查错集合的表现是
+    // "目标在屏幕外时点了没反应"，而屏幕内一切正常，极难复现。
+    expect(renderer).toContain('let box = K.value.find((e) => e.docPath === path);');
+    expect(renderer).toContain('let found = K.value.find((e) => e.docPath === path);');
+  });
+
+  it('被层级窗口藏住时临时放开（否则怎么平移都看不到）', () => {
+    expect(renderer).toContain('if (hidden) focusHold.value = !0;');
+    // 读焦点状态的是深度窗口本身；缺这一句补丁等于没生效。
+    expect(renderer).toContain('limit = focusHold.value ? 0 : O.maxDepth');
+  });
+
+  it('居中靠增量 panBy，且排在一帧之后（fit 也在 rAF 里，早一步会被覆盖）', () => {
+    expect(renderer).toContain('u(() => requestAnimationFrame(() => {');
+    expect(renderer).toContain('rect.width / 2 - cx * zoom - view.panX');
+    expect(renderer).toContain('rect.height / 2 - cy * zoom - view.panY');
+  });
+
+  it('找不到那篇要说出来（emit null），不能安静不动', () => {
+    expect(renderer).toContain('se("focused", null);');
+    expect(renderer).toContain('se("focused", path);');
+  });
+
+  it('高亮的样式与 class 都在', () => {
+    expect(renderer).toContain('"pd-doc-box--focus": focusBox.value === t.docPath,');
+    expect(css).toContain('.pd-doc-box--focus{');
+    expect(css).toContain('@keyframes pd-focus-pulse');
+  });
+});

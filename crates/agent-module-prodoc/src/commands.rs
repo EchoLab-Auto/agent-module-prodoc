@@ -26,8 +26,14 @@ use crate::{events, Caps, DirEntry, ModuleState, RootEntry, WriteAck};
 /// 字面量：工具与命令的名字一旦漂移，表现是"工具存在但永远说模块未启用"）。
 pub const CHECK_COMMAND: &str = "ProDocCheck";
 
+/// 文档清单 / 定位链接命令名（宿主侧 `prodoc_docs` 工具按它分发）。
+///
+/// 与 [`CHECK_COMMAND`] 同一个理由：工具名与命令名共用常量，避免两处字面量
+/// 漂移后表现成"工具存在但永远说模块未启用"。
+pub const DOCS_COMMAND: &str = "ProDocDocs";
+
 /// 本模块处理的命令（`Contribution::Command` 的 `name`）。
-pub const COMMANDS: [&str; 7] = [
+pub const COMMANDS: [&str; 8] = [
     "RequestProDocBundle",
     "BrowseProDocDirs",
     "ProDocRoots",
@@ -35,6 +41,7 @@ pub const COMMANDS: [&str; 7] = [
     "SaveProDocFile",
     "DeleteProDocFile",
     "ProDocCheck",
+    DOCS_COMMAND,
 ];
 
 /// 命令入口（返回 `None` = 不认领，不是错误）。
@@ -60,6 +67,7 @@ pub async fn handle(
         "SaveProDocFile" => save_file(state, team_id, &payload).await,
         "DeleteProDocFile" => delete_file(state, team_id, &payload).await,
         "ProDocCheck" => pro_check(state, team_id, &payload).await,
+        DOCS_COMMAND => pro_docs(state, team_id, &payload).await,
         other => return Some(Err(format!("命令 {other} 被声明但处理器没有认领它"))),
     };
     Some(outcome)
@@ -188,6 +196,162 @@ async fn pro_check(
     // 字段改名会让两侧一起编译失败，而不是让工具静默报告"0 个错误"。
     serde_json::to_value(crate::check::CheckReceipt::from_report(raw, &report))
         .map_err(|error| format!("检查回执序列化失败: {error}"))
+}
+
+/// 文档清单 / 定位链接（`ProDocDocs`）。
+///
+/// 两个 op 共用一次扫描：`list` 回答"这个文档群里有哪些篇"，`link` 回答"这一篇
+/// 的链接是什么"。分成两条命令没有好处——它们读的是同一份快照，而模型通常一次
+/// 只看/取一篇。
+///
+/// 回执**直接给完整链接**（`[📄 标题](#prodoc/…)`）：让模型自己按规则拼 href
+/// 是这类功能最常见的坏法——拼错的链接点了跳到不存在的节点，没有任何报错痕迹。
+async fn pro_docs(
+    state: &ModuleState,
+    team_id: Option<String>,
+    payload: &Value,
+) -> Result<Value, String> {
+    let config = state.config();
+    let op = payload
+        .get("op")
+        .and_then(|value| value.as_str())
+        .map(str::trim)
+        .filter(|op| !op.is_empty())
+        .unwrap_or("list");
+    let raw = required(payload, "root", DOCS_COMMAND)?;
+    let root = PathBuf::from(raw);
+    if let Err(message) = check_allowed(&config.roots, &root) {
+        state.emit_error(team_id.as_deref(), raw, &message);
+        return Err(message);
+    }
+
+    // 与 `request_bundle` / `pro_check` 同口径：扫描是阻塞 IO，必须在阻塞线程
+    // 池里跑，否则这份几百毫秒的活会卡住整条命令通道。
+    let scan_root = root.clone();
+    let scan_config = config.clone();
+    let scanned = tokio::task::spawn_blocking(move || {
+        let declared = bundle::dir_has_marker(&scan_root);
+        (declared, bundle::scan(&scan_root, &scan_config))
+    })
+    .await
+    .map_err(|error| format!("文档扫描失败: {error}"))?;
+
+    let (declared, scanned) = scanned;
+    let bundle = match scanned {
+        Ok(bundle) => bundle,
+        Err(error) => {
+            let message = match &error {
+                ScanError::RootUnavailable(text) => text.clone(),
+                ScanError::Empty => format!("{raw}里没有任何 .md 文件"),
+            };
+            state.emit_error(team_id.as_deref(), raw, &message);
+            return Err(message);
+        }
+    };
+    if config.require_marker && !declared {
+        let message = marker_error(raw);
+        state.emit_error(team_id.as_deref(), raw, &message);
+        return Err(message);
+    }
+    // 扫描根可能带符号链接 / `..`，回执里统一用扫描器归一化过的那个——链接里
+    // 带的根必须与面板打开的根**逐字相同**，否则面板会认为"这不是我的根"。
+    let root = bundle.root.clone();
+
+    match op {
+        "list" => {
+            let query = payload.get("query").and_then(|value| value.as_str());
+            let entries = crate::links::list(&bundle.files, query);
+            let total = bundle.files.len();
+            let capped = entries.len() > LIST_LIMIT;
+            let shown: Vec<Value> = entries
+                .iter()
+                .take(LIST_LIMIT)
+                .map(|entry| {
+                    json!({
+                        "path": entry.path,
+                        "title": entry.title,
+                        "id": entry.id,
+                        "link": entry.link(&root),
+                    })
+                })
+                .collect();
+            Ok(json!({
+                "op": "list",
+                "root": root,
+                "query": query,
+                "total": total,
+                "matched": entries.len(),
+                "truncated": capped,
+                "documents": shown,
+            }))
+        }
+        "link" => {
+            let requested = required(payload, "path", DOCS_COMMAND)?;
+            let path = crate::links::normalize_path(requested);
+            // 校验存在性：**这是本命令存在的理由**（模型自己拼的话，这条判断
+            // 在浏览器里做，而那时用户已经点了）。
+            let Some(content) = bundle.files.get(&path) else {
+                let near = nearest_paths(&bundle.files, &path);
+                return Err(match near.is_empty() {
+                    true => format!("{path} 不在文档群 {root} 里"),
+                    false => format!(
+                        "{path} 不在文档群 {root} 里；相近的有：{}",
+                        near.join("、")
+                    ),
+                });
+            };
+            let title = payload
+                .get("label")
+                .and_then(|value| value.as_str())
+                .map(str::trim)
+                .filter(|label| !label.is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| crate::links::doc_title(&path, content));
+            let link = crate::links::markdown_link(&root, &path, &format!("📄 {title}"));
+            Ok(json!({
+                "op": "link",
+                "root": root,
+                "path": path,
+                "title": title,
+                "id": crate::links::doc_id(content),
+                "link": link,
+            }))
+        }
+        other => Err(format!(
+            "{DOCS_COMMAND} 的 op 只能是 list 或 link（收到 {other}）"
+        )),
+    }
+}
+
+/// `list` 一次最多回多少篇。
+///
+/// 上限是给**模型**的，不是给面板的：几百行清单会把一次回答的上下文吃光，而
+/// 需要全集时按 `query` 缩小范围更省。截断必须显式说明（`truncated`），否则
+/// 模型会以为"文档群只有这么多篇"。
+const LIST_LIMIT: usize = 80;
+
+/// 找不到目标时给几条相近的路径（末段同名 / 包含关系）。
+///
+/// 模型写错路径的常见形态是"少写了目录前缀"或"记错了文件名"，报一句"不存在"
+/// 它得再扫一遍清单；给出候选能一次纠正。
+fn nearest_paths(
+    files: &std::collections::BTreeMap<String, String>,
+    want: &str,
+) -> Vec<String> {
+    let want_name = want.rsplit('/').next().unwrap_or(want).to_lowercase();
+    let mut hits: Vec<String> = files
+        .keys()
+        .filter(|path| {
+            let name = path.rsplit('/').next().unwrap_or(path).to_lowercase();
+            name == want_name
+                || path.to_lowercase().ends_with(&want.to_lowercase())
+                || path.to_lowercase().contains(&want_name)
+        })
+        .take(5)
+        .cloned()
+        .collect();
+    hits.sort();
+    hits
 }
 
 /// 未声明为文档群时的错误文案。
@@ -1133,6 +1297,77 @@ mod tests {
         });
         assert_eq!(discover(&deep.config()).len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 清单命令：给出可点的链接，且链接里的根是扫描器归一化过的那一份。
+    #[tokio::test]
+    async fn docs_list_returns_usable_links() {
+        let dir = temp_dir("docs-list");
+        let state = state_with(&dir);
+        let root = dir.join("docs");
+        let receipt = handle(
+            &state,
+            DOCS_COMMAND,
+            json!({ "op": "list", "root": root.to_string_lossy() }),
+        )
+        .await
+        .expect("命令被认领")
+        .expect("清单可用");
+
+        assert_eq!(receipt["op"], "list");
+        assert_eq!(receipt["total"], 2);
+        let documents = receipt["documents"].as_array().expect("documents 是数组");
+        let first = &documents[0];
+        let link = first["link"].as_str().expect("每条都带链接");
+        // 回执给的是 Markdown 链接（模型直接贴进回复），解析器吃的是其中的 href。
+        let href = link
+            .rsplit_once("](")
+            .map(|(_, tail)| tail.trim_end_matches(')'))
+            .expect("Markdown 链接形状");
+        // 链接必须能被自己的解析器解回来，且根与回执里的根逐字相同——面板
+        // 按这个字符串认根，差一个符号链接就会认为"不是我的根"。
+        let parsed = crate::links::parse(href).expect("链接可解析");
+        assert_eq!(
+            parsed.root.as_deref(),
+            Some(receipt["root"].as_str().unwrap())
+        );
+        assert_eq!(Some(parsed.path.as_str()), first["path"].as_str());
+    }
+
+    /// 链接命令：路径不存在时**不生成链接**，而是报错并给相近候选。
+    ///
+    /// 这是本命令存在的理由——同样的判断如果留给浏览器做，用户已经点过了。
+    #[tokio::test]
+    async fn docs_link_rejects_unknown_path_with_hints() {
+        let dir = temp_dir("docs-link");
+        let state = state_with(&dir);
+        let root = dir.join("docs");
+        // `docs/guide/a.md` 存在，但 `docs/a.md` 不存在：差一级目录正是模型
+        // 最容易写错的那种。
+        let missing = handle(
+            &state,
+            DOCS_COMMAND,
+            json!({ "op": "link", "root": root.to_string_lossy(), "path": "a.md" }),
+        )
+        .await
+        .expect("命令被认领");
+        let message = missing.expect_err("docs/ 下没有 a.md，应当报错");
+        assert!(message.contains("不在文档群"), "{message}");
+        // 候选里应当出现真正的路径，模型据此一次纠正。
+        assert!(message.contains("guide/a.md"), "应给出相近候选：{message}");
+
+        let ok = handle(
+            &state,
+            DOCS_COMMAND,
+            json!({ "op": "link", "root": root.to_string_lossy(), "path": "guide/a.md" }),
+        )
+        .await
+        .expect("命令被认领")
+        .expect("存在的路径可用");
+        assert_eq!(ok["path"], "guide/a.md");
+        assert_eq!(ok["title"], "A");
+        let expected_href = crate::links::build(Some(ok["root"].as_str().unwrap()), "guide/a.md");
+        assert_eq!(ok["link"], format!("[📄 A]({expected_href})"));
     }
 
     /// 检查命令：报告走 `prodoc.report` 事件（含 stats 与逐条 issues）。

@@ -42,6 +42,7 @@ import '../vendor/prodoc-renderer/index.css';
 import { activeEntry, activeReport, activeRoot, browse, check, closeRoot, openRoot, prodoc, refresh, requestRoots } from '../index';
 import { breadcrumbs, depthChoices, depthLabel, describeBundle, parentPath } from '../prodoc';
 import { deleteFile, saveFile } from '../write';
+import { linkIntentRevision, takeLinkIntent } from '../link-intent';
 
 const props = defineProps<{
   teamId: string | null;
@@ -189,11 +190,117 @@ function back(): void {
   closeRoot(props.teamId, core.value);
 }
 
+/**
+ * 要聚焦的那篇文档（`null` = 不聚焦，画布保持原样）。
+ *
+ * 这是**一次性**状态：意图消费完就清，所以刷新页面后不会再次跳到某篇文档
+ * （那属于"我上次在看什么"，不是"我刚点了什么"）。
+ */
+const focusPath = ref<string | null>(null);
+/** 聚焦意图的版本号（传给渲染器，"同一篇再点一次"也要重新居中）。 */
+const focusRevision = ref(0);
+/**
+ * 等根列表 / 快照就位的意图（一次只有一个）。
+ *
+ * 为什么需要"等"：链接带的是**根 + 路径**，而画布只在快照到了之后才知道那个
+ * 根里有哪些文档。换了根就得等（`watch(entry.loading)`），否则会在旧快照上
+ * 找一个属于新根的路径，必然找不到。
+ */
+const pendingFocus = ref<{ root: string | null; path: string } | null>(null);
+/**
+ * 跳转失败的一句话说明（内联提示，不是 toast）。
+ *
+ * 扩展的公开 SDK 里没有 toast（那是壳的呈现词汇），所以失败信息走面板自己的
+ * 一行——它比 toast 好在：停留不消失，用户回头还能看见"为什么没跳过去"。
+ */
+const linkHint = ref<string | null>(null);
+
+/**
+ * 消费一次"从聊天链接跳进来"的意图。
+ *
+ * 四种落点，按顺序判断：
+ * 1. 链接没带根、也没打开的根 → 用唯一的根（只有一个文档群时不值得让用户再选）；
+ *    一个根都没有时给一句提示，而不是静默什么都不做；
+ * 2. 已打开的就是那个根 → 直接聚焦；
+ * 3. 打开的是别的根 → 换根，快照到达后聚焦；
+ * 4. 都还没就位 → 挂成 pending，等快照。
+ */
+function consumeLinkIntent(): void {
+  const target = takeLinkIntent();
+  if (!target) return;
+  linkHint.value = null;
+
+  const root = target.root ?? prodoc.root ?? singleRoot();
+  if (!root) {
+    pendingFocus.value = target;
+    linkHint.value = '还没有可用的文档群——先在下面选一个目录，再点那条链接';
+    return;
+  }
+  if (prodoc.root !== root) {
+    pendingFocus.value = target;
+    openRoot(props.teamId, core.value, root);
+    return;
+  }
+  applyFocus(target.path);
+}
+
+/** 唯一的文档群（0 个或多个时给 null：那两种情况都不该替用户猜）。 */
+function singleRoot(): string | null {
+  return prodoc.roots.length === 1 ? prodoc.roots[0].path : null;
+}
+
+/**
+ * 把焦点落下去。**快照里没有这篇**时说清楚，而不是让画布安静地什么都不做。
+ */
+function applyFocus(path: string): void {
+  pendingFocus.value = null;
+  if (!entry.value?.files?.[path]) {
+    // 清掉焦点：留着一个不存在的目标会让渲染器每次都去定位一个空框。
+    focusPath.value = null;
+    linkHint.value = `文档群里没有 ${path}——它可能已被移动或删除`;
+    return;
+  }
+  linkHint.value = null;
+  focusPath.value = path;
+  focusRevision.value += 1;
+}
+
 onMounted(() => {
   // 一进来就拉根列表：overlay 可能是被直接点开的（没经过入口按钮的 prefetch）。
   requestRoots(core.value);
   if (!prodoc.root) browse(core.value, null);
+  // 首次进入（视图是这次点链接才切过来的）：意图已经落在模块里了。
+  consumeLinkIntent();
 });
+
+// 已经停在文档视图、又点了另一条链接：`setMainView` 不会重建组件，只能靠
+// 版本号醒来。
+watch(linkIntentRevision, () => consumeLinkIntent());
+
+// 换根之后要等新快照——在旧快照上找新根的路径必然找不到。
+watch(
+  () => entry.value?.loading,
+  (loading) => {
+    if (loading === false && pendingFocus.value && entry.value?.files) {
+      applyFocus(pendingFocus.value.path);
+    }
+  },
+);
+
+// 根列表晚于意图到达（冷启动直接点链接）：这时候才知道该打开哪个根。
+watch(
+  () => prodoc.roots.length,
+  () => {
+    const pending = pendingFocus.value;
+    if (!pending) return;
+    if (pending.root) {
+      if (prodoc.root !== pending.root) return; // 已经发过 openRoot，等快照
+      applyFocus(pending.path);
+      return;
+    }
+    consumeLinkIntent();
+  },
+);
 </script>
 
 <template>
@@ -302,6 +409,11 @@ onMounted(() => {
         </div>
       </section>
 
+      <div v-if="linkHint" class="prodoc-link-hint">
+        <PanelIcon name="circle-info" size="sm" />
+        <span>{{ linkHint }}</span>
+      </div>
+
       <div v-if="entry.loading" class="prodoc-loading">
         <PanelIcon name="circle-info" size="sm" />
         <span>正在扫描文档目录…</span>
@@ -318,6 +430,9 @@ onMounted(() => {
           :max-depth="maxDepth"
           :save-handler="handleSave"
           :delete-handler="handleDelete"
+          :focus-path="focusPath"
+          :focus-revision="focusRevision"
+          @focused="(path: string | null) => { if (path) linkHint = null }"
         />
       </div>
     </template>
@@ -640,6 +755,18 @@ onMounted(() => {
 
 .prodoc-report-level.is-error {
   color: var(--echo-color-danger, #b23);
+}
+
+.prodoc-link-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--nm-text-secondary, #666);
+  background: color-mix(in srgb, var(--nm-warning-color, #f0a020) 12%, transparent);
 }
 
 .prodoc-loading {

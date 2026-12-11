@@ -335,3 +335,38 @@ style，把一条 CSS 规则变成每个框一次计算，还会与用户手调�
 **升级 vendor 时**：在新产物里搜 `NeumorphismThemeToggle`，图头部那次渲染删掉、
 导入里的别名一起去掉。`tests/vendor-patches.test.ts` 有两条断言：一条钉"不再
 出现这个组件"，一条反向钉"图头部本身还在"（防删过头把工具栏一起删了）。
+
+## `2026-12-focus-node.patch` — 从聊天链接定位到画布上的某一篇
+
+**症状**：agent 在回复里给了一个链接（"点这里看这篇文档的图"），用户点了，
+主区切到「文档」、文档群也打开了——但画布停在整张图的全景视图，用户还得自己
+在几十个框里找刚才提到的那一篇。
+
+**原因**：渲染器**没有任何"定位/聚焦到某个框"的入口**。它的 props 只有数据
+（`files` / `maxDepth` / `direction` …）与两个回调（`saveHandler` /
+`deleteHandler`），全文没有 `defineExpose`，拿组件 ref 也调不到东西。缺的其实
+不多——`panBy` / `getView` / `getViewportRect` 在它内层的 `NeumorphismCanvas`
+上都有，viewer 自己也在用（`fit()` 就是靠它们），只是没有一条从外部递进
+"我要看这一篇"的路。
+
+**补丁内容**（`vendor/prodoc-renderer/index.js`）：
+
+1. 新增两个 prop：`focusPath`（要看的相对路径）与 `focusRevision`（版本号，
+   让"同一篇再点一次"也能重新居中——切视图到同一个 id 不会重建组件）；
+2. 新增 emit `focused`（`path` 或 `null`），告诉宿主"落到了哪篇 / 没找到"；
+3. 新增 `locateFocus()`：在**全部框**（不是视口裁剪后的那一批——屏幕外的框
+   也必须能找到）里按 `docPath` 查坐标 → 算出"框中心 = 视口中心"要的增量 →
+   `panBy` → 高亮 3.2 秒；
+4. **被层级窗口藏住时临时放开**：`maxDepth` 把目标框过滤掉的话，怎么平移都
+   看不到它（框根本没布局）。此时置 `focusHold`，深度窗口在本次聚焦期间不生效。
+   刻意**不改用户的 `maxDepth` 设置**——那是他的阅读偏好，点一次链接不该改掉；
+5. 时序：挂在 `fit()` 的 rAF **之后**再等一帧。早一步会被 `fit()` 拉回全景。
+
+**为什么定位要放在 dist 里、而不是让宿主自己算**：坐标只看 `x/y/w/h` 与视图
+变换，宿主确实能算；但"哪个框对应哪个 docPath"、框的最终坐标（`K` 里叠了
+拖拽偏移）、视口尺寸都只有渲染器自己知道。在宿主复刻一遍等于把渲染器的布局
+结果抄成第二份事实——它一改布局，定位就偏。
+
+**升级 vendor 时**：在新产物里搜 `DocGraphViewer` 的 props 块，重放上面五条。
+`tests/vendor-patches.test.ts` 有四条断言（props / emit / `locateFocus` 的
+三件事 / CSS 高亮），漏一条就红。

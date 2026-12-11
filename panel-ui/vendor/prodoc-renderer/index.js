@@ -1359,11 +1359,17 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 		edgeRouter: {},
 		nodeRenderers: {},
 		maxDepth: {},
-		direction: {}
+		direction: {},
+		focusPath: {},
+		focusRevision: {}
 	},
-	emits: ["navigate", "save"],
+	emits: ["navigate", "save", "focused"],
 	setup(c, { emit: se }) {
 		let O = c, le = se, fe = g(null), { theme: pe } = D();
+		// 聚焦（本地补丁 2026-12-focus-node）：focusHold = 本次聚焦临时忽略深度
+		// 窗口（目标框被层级藏起来时必须放开，否则"点了没反应"）；focusBox =
+		// 要高亮的框（几秒后自清）；focusTimer = 高亮计时器。
+		let focusHold = g(!1), focusBox = g(null), focusTimer = 0;
 		function j(e, t = "info", n = 4e3) {
 			fe.value?.addToast({
 				message: e,
@@ -1512,7 +1518,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 			// 布局只对**留下来的**框算（过滤发生在 `Ve` 之后），
 			// 所以隐藏深层等于真的少算节点，图会重新紧凑——不是把框藏起来留空洞。
 			// `depth` 由 `Ve` 按 SCC 归约后的最长路径算好，与「层级」含义一致。
-			let e = zRaw.value, limit = O.maxDepth;
+			let e = zRaw.value, limit = focusHold.value ? 0 : O.maxDepth;
 			if (!limit || !Number.isFinite(limit) || limit <= 0) return e;
 			let keep = /* @__PURE__ */ new Set();
 			for (let box of e.boxes) if ((box.depth ?? 0) < limit) keep.add(box.id);
@@ -1736,7 +1742,54 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 				mineTotal: t.length,
 				changed: Math.max(o - a + 1, s - a + 1)
 			};
-		}), U = g(null), Yn = g(null), Xn = t(() => {
+		}), U = g(null), Yn = g(null);
+		// 聚焦到某个框（本地补丁 2026-12-focus-node）。
+		//
+		// 三件事按顺序：
+		// 1. 目标框不在**可见集合**里（被深度窗口藏了）→ focusHold 放开窗口。
+		//    不改用户的 `maxDepth` 设置：那是他的阅读偏好，点一次链接不该改掉它；
+		//    focusHold 只在本次聚焦期间生效。
+		// 2. 等一帧再动：`fit()` 也排在 rAF 里，早一步会被它覆盖回全图视图。
+		// 3. `panBy` 到"框中心 = 视口中心"，然后高亮几秒。
+		//
+		// 找不到那篇时 emit `focused(null)` 让宿主说明白——安静地不动是最坏的
+		// 结果（用户会以为链接坏了，或者以为自己点错了）。
+		function locateFocus() {
+			let path = O.focusPath;
+			if (!path) return;
+			let box = K.value.find((e) => e.docPath === path);
+			if (!box) {
+				se("focused", null);
+				return;
+			}
+			let hidden = O.maxDepth && Number.isFinite(O.maxDepth) && O.maxDepth > 0 && (box.depth ?? 0) >= O.maxDepth;
+			if (hidden) focusHold.value = !0;
+			u(() => requestAnimationFrame(() => {
+				let found = K.value.find((e) => e.docPath === path);
+				let view = Yn.value?.getView?.();
+				let rect = Yn.value?.getViewportRect?.() ?? null;
+				if (!found || !view || !rect || !rect.width || !rect.height) {
+					se("focused", null);
+					return;
+				}
+				let zoom = view.zoom > 0 ? view.zoom : 1;
+				let cx = found.x + found.w / 2, cy = found.y + found.h / 2;
+				// `panBy` 是增量：从当前 pan 推到"框中心落在视口中心"的那一档。
+				// 坐标变换是 client = canvas*zoom + pan（见 `toCanvasCoords`）。
+				Yn.value?.panBy?.(rect.width / 2 - cx * zoom - view.panX, rect.height / 2 - cy * zoom - view.panY);
+				focusBox.value = path;
+				se("focused", path);
+				focusTimer && clearTimeout(focusTimer);
+				focusTimer = setTimeout(() => {
+					focusBox.value = null;
+				}, 3200);
+			}));
+		}
+		b(() => O.focusRevision, () => locateFocus());
+		p(() => {
+			focusTimer && clearTimeout(focusTimer);
+		});
+		let Xn = t(() => {
 			let e = 0, t = 0;
 			for (let n of K.value) e = Math.max(e, n.x + n.w + 48), t = Math.max(t, n.y + n.h + 48);
 			return {
@@ -2290,6 +2343,9 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 			window.addEventListener("keydown", Vi), window.addEventListener("popstate", Wi);
 			let e = Re();
 			e > 0 && (q.value = !0, u(() => j(`已恢复 ${e} 项上次未保存的图修改，可「💾 保存」或「↩ 放弃更改」`, "info", 6e3))), U.value || u(() => requestAnimationFrame(() => Yn.value?.fit?.())), tt();
+			// 挂载即带焦点（从聊天链接直接进来）：排在 `fit()` 的 rAF 之后，
+			// 否则刚居中就又被 fit 拉回全图。
+			O.focusPath && u(() => requestAnimationFrame(() => locateFocus()));
 		}), p(() => {
 			Xr && clearTimeout(Xr), window.removeEventListener("keydown", Vi), window.removeEventListener("popstate", Wi), rt(), me();
 			for (let e of [
@@ -2888,6 +2944,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
 							"pd-doc-box--link-target": si(t) === "valid",
 							"pd-doc-box--link-invalid": si(t) === "invalid",
 							"pd-doc-box--deleting": N.value.has(t.docPath),
+							"pd-doc-box--focus": focusBox.value === t.docPath,
 							"pd-doc-box--outline": ft.value === "outline",
 							"pd-doc-box--compact": ft.value === "compact",
 							[`pd-doc-box--type-${B(t)}`]: !0

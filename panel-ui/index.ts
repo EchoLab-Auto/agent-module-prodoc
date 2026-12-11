@@ -28,6 +28,7 @@ import {
   definePanelExtension,
   registerPanelExtension,
   sendCommand,
+  setMainView,
   state,
   teamModuleEnabled,
   type PanelAppContext,
@@ -45,6 +46,7 @@ import {
   collectProDocEvents,
 } from './prodoc';
 import { dispatchWriteAcks } from './write';
+import { parseLink, setLinkIntent } from './link-intent';
 
 /** 一个文档根的当前状态。 */
 export interface ProDocEntry {
@@ -143,6 +145,35 @@ function forgetRoot(teamId: string | null, core: string | null): void {
 }
 
 /** 门控：模块启用（team 没关它）。 */
+/** 主区视图 id（`mainViews[0].id` 的完整形式，壳的命名空间规则见 `mainViewId`）。 */
+const DOCS_VIEW = 'ext:echo-agent.prodoc:docs';
+
+/**
+ * 聊天正文里的一条链接被点了——是不是"跳到文档图某一篇"。
+ *
+ * ## 同步返回 `true`，异步做事
+ *
+ * 壳在 click 事件里同步调用本函数：返回 `false` 它就当没人管（链接的默认行为
+ * 在渲染器里已经 `preventDefault` 掉了，回不去）。所以这里**先决定接不接**，
+ * 再开始切视图——切视图本身是同步的，取数据在后面（`openRoot` 发命令、
+ * 快照走事件）。
+ *
+ * ## 认领条件
+ *
+ * 只认 `#prodoc/…` 且当前人格**允许用这个模块**。门控在这里再判一次是必要的：
+ * 消息可能来自另一套配置下的历史，而"跳过去发现没有文档入口"比不跳更糟。
+ */
+function handleLink(href: string, context: { teamId: string | null }): boolean {
+  const target = parseLink(href);
+  if (!target) return false;
+  if (!available(context.teamId)) return false;
+  // 先落意图再切视图：视图组件可能在 setup 里就读（首次进入），也可能
+  // 已经挂着等 watcher（重复点击）。
+  setLinkIntent(target);
+  setMainView(DOCS_VIEW);
+  return true;
+}
+
 function available(teamId: string | null): boolean {
   const team = teamId === null
     ? currentTeam(state)
@@ -358,7 +389,7 @@ function applyDirs(dirs: ProDocDirsEvent): void {
 
 registerPanelExtension(definePanelExtension({
   id: 'echo-agent.prodoc',
-  hooks: { setup },
+  hooks: { setup, linkAction: handleLink },
   // **主区视图**，不是浮层（2026-11 用户反馈：浮层里看文档不够好用）。
   //
   // 三条理由都写进了 Panel 的 `PanelMainView` 文档：文档画布需要独占主区
