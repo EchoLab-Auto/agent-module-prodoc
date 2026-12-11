@@ -55,7 +55,7 @@ DocGraphViewer（补丁）→ panBy 居中 + 高亮
 | `list`（默认） | `{root, total, matched, truncated, documents:[{path,title,id,link}]}` |
 | `link` | `{root, path, title, id, link}` |
 
-`link` 给的是**完整的 Markdown 链接**（`[📄 标题](#prodoc/…)`），模型原样贴进回复即可。
+`link` 给的是**完整的 Markdown 链接**（`[标题](#prodoc/…)`），模型原样贴进回复即可。
 不让模型自己拼：拼错的表现是用户点了没反应，且任何日志里都没有痕迹。**生成前校验那篇真
 的存在**——同一条判断如果留给浏览器，那时用户已经点过了；找不到时报错并给相近候选。
 
@@ -98,8 +98,18 @@ prop、`focused` 事件、`locateFocus()`（在全部框里查坐标 → 算增�
 模块不归壳：壳不该认识这个前缀，也不该为它准备一套按钮样式。扩展的 CSS 由 `inlineCss`
 插件内联进 `index.js`，运行期插进 `<head>`。
 
-改样式时两件事：
+**这里没有图标，也不该有。** 链接落在回复正文里——一段 marked 渲染、DOMPurify 净化过的
+HTML 字符串，插不进 Vue 组件，所以既拿不到 `NeumorphismButton` 也拿不到 `PanelIcon`。
+这条链路上唯一的"插图标"手段就是往标签里塞 emoji，而那正是图标规范明令禁止的（见
+`panel/icons.md`）。所以按钮只有文字，靠形状与颜色表达"这是个控件"。
 
+改样式时三件事：
+
+- **值全部走令牌**。`--nm-spacing-*`（含细调档 `6` / `10` / `12`）/
+  `--nm-border-radius-*` / `--nm-font-*` / `--nm-transition-*`。唯一的字面量是发丝级
+  `1px` 边框（`design-philosophy.md` §七 明文豁免）。`tests/link-intent.test.ts` 有一条
+  断言扫 px 字面量——因为 Panel 的 `lint:styles` **只扫它自己的 `web/src`**，扩展仓的
+  CSS 不在范围内，规则跨了仓、执行者没跨过去。
 - 选择器写**两个属性** `a[href^='#prodoc/'][href$='.md']`。底层的
   `.neumorphism-markdown-content a` 是 0,1,1（hover 0,2,1），单写前缀同分，谁赢取决于
   加载顺序——而扩展的 style 是运行期插的，顺序靠不住。

@@ -115,6 +115,31 @@ describe('按钮外观：样式必须跟着扩展走', () => {
     expect(src).toContain("import './link-button.css';");
   });
 
+  it('样式里没有间距/尺寸魔法数字（除 §七 豁免的 1px 发丝边框）', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync(new URL('../link-button.css', import.meta.url), 'utf8');
+    // 去掉注释再判（注释里会举例提到 `padding: 2px 12px`）。
+    const body = css
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('*'))
+      .join('\n');
+    const literal = [...body.matchAll(/(?<![\w.-])(\d+)px/g)]
+      .map((m) => m[1])
+      // 1px 是发丝级边框，design-philosophy §七 明文豁免。
+      .filter((v) => v !== '1');
+    expect(
+      literal,
+      `这些 px 字面量该换成 --nm-spacing-* / --nm-border-radius-* / --nm-font-*：${literal.join(', ')}`,
+    ).toEqual([]);
+  });
+
+  it('标签里不带 emoji（图标必须来自 ui-frame 注册表）', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync(new URL('../link-button.css', import.meta.url), 'utf8');
+    expect(css).not.toMatch(/content:\s*['"][^'"]*[\u{1F300}-\u{1FAFF}]/u);
+  });
+
   it('样式表的选择器能压过底层链接样式，且只命中本模块的链接', async () => {
     const { readFileSync } = await import('node:fs');
     const css = readFileSync(new URL('../link-button.css', import.meta.url), 'utf8');

@@ -204,7 +204,7 @@ async fn pro_check(
 /// 的链接是什么"。分成两条命令没有好处——它们读的是同一份快照，而模型通常一次
 /// 只看/取一篇。
 ///
-/// 回执**直接给完整链接**（`[📄 标题](#prodoc/…)`）：让模型自己按规则拼 href
+/// 回执**直接给完整链接**（`[标题](#prodoc/…)`）：让模型自己按规则拼 href
 /// 是这类功能最常见的坏法——拼错的链接点了跳到不存在的节点，没有任何报错痕迹。
 async fn pro_docs(
     state: &ModuleState,
@@ -307,7 +307,7 @@ async fn pro_docs(
                 .filter(|label| !label.is_empty())
                 .map(str::to_string)
                 .unwrap_or_else(|| crate::links::doc_title(&path, content));
-            let link = crate::links::markdown_link(&root, &path, &format!("📄 {title}"));
+            let link = crate::links::markdown_link(&root, &path, &title);
             Ok(json!({
                 "op": "link",
                 "root": root,
@@ -1367,7 +1367,7 @@ mod tests {
         assert_eq!(ok["path"], "guide/a.md");
         assert_eq!(ok["title"], "A");
         let expected_href = crate::links::build(Some(ok["root"].as_str().unwrap()), "guide/a.md");
-        assert_eq!(ok["link"], format!("[📄 A]({expected_href})"));
+        assert_eq!(ok["link"], format!("[A]({expected_href})"));
     }
 
     /// 检查命令：报告走 `prodoc.report` 事件（含 stats 与逐条 issues）。

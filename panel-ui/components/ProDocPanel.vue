@@ -757,16 +757,20 @@ watch(
   color: var(--echo-color-danger, #b23);
 }
 
+/* 值全部走令牌（ui-frame `design-philosophy.md` §七：一切间距来自可枚举刻度）。
+   相邻的 `.prodoc-loading` 一类仍是字面量——那是迁出前就有的存量，改它要重测
+   整块布局；新写的样式不再添新的。 */
 .prodoc-link-hint {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 12px 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-size: 12px;
-  color: var(--nm-text-secondary, #666);
-  background: color-mix(in srgb, var(--nm-warning-color, #f0a020) 12%, transparent);
+  gap: var(--nm-spacing-6);
+  margin: 0 var(--nm-spacing-12) var(--nm-spacing-sm);
+  padding: var(--nm-spacing-6) var(--nm-spacing-10);
+  border-radius: var(--nm-border-radius-sm);
+  font-size: var(--nm-font-sm);
+  color: var(--nm-text-secondary);
+  /* 警告底色：用库里的 warning 色，不再带一个自造的回退值（回退色会和主题脱节）。 */
+  background: color-mix(in srgb, var(--nm-color-warning) 12%, transparent);
 }
 
 .prodoc-loading {

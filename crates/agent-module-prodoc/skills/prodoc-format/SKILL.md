@@ -382,7 +382,7 @@ graph LR
 
 ```text
 prodoc_docs(op=link, root=<文档群根>, path=modules/tools.md)
-→ 第一行就是 [📄 工具系统](#prodoc/…)    ← 原样贴进正文
+→ 第一行就是 [工具系统](#prodoc/…)    ← 原样贴进正文
 ```
 
 三条纪律：
@@ -393,7 +393,8 @@ prodoc_docs(op=link, root=<文档群根>, path=modules/tools.md)
 3. **不确定哪一篇**就 `op=list` 加 `query` 按关键词过滤，别凭印象写 `path`——不存在的路径
    会被拒绝并给出相近候选。
 
-链接文字默认 `📄 <标题>`，要换说法传 `label`。
+链接文字默认就是文档标题；要换说法传 `label`。**不要自己加 emoji 前缀**——图标属于
+控件视觉，必须来自 ui-frame 的注册表，而回复正文里的裸 HTML 插不进组件。
 
 ## 十一、验证方法
 

@@ -198,8 +198,13 @@ pub struct DocEntry {
 
 impl DocEntry {
     /// 这条文档的完整链接（工具回执 / 清单里直接给，模型不必自己拼）。
+    ///
+    /// 标签就是**纯标题**，不带任何 emoji / 符号。按钮外观由面板侧的样式给
+    /// （`panel-ui/link-button.css`）——图标属于"控件视觉"，必须来自 ui-frame
+    /// 注册表，而 Markdown 渲染出来的裸 HTML 里插不进组件。与其塞一个 emoji
+    /// 顶替（那是图标规范明令禁止的），不如让文字自己说话。
     pub fn link(&self, root: &str) -> String {
-        markdown_link(root, &self.path, &format!("📄 {}", self.title))
+        markdown_link(root, &self.path, &self.title)
     }
 }
 
@@ -363,7 +368,7 @@ mod tests {
             vec!["a.md", "b.md"]
         );
         assert_eq!(all[0].id.as_deref(), Some("alpha"));
-        assert_eq!(all[0].link("/root/docs"), "[📄 甲](#prodoc/%2Froot%2Fdocs/a.md)");
+        assert_eq!(all[0].link("/root/docs"), "[甲](#prodoc/%2Froot%2Fdocs/a.md)");
 
         let hit = list(&snapshot, Some("乙"));
         assert_eq!(hit.len(), 1);
