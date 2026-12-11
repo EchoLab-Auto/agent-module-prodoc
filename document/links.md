@@ -131,6 +131,24 @@ function handleLink(href, context) {
    平移都看不到。此时置 `focusHold` 让深度窗口在本次聚焦期间不生效——但**不改用户的
    `maxDepth` 设置**：那是他的阅读偏好，点一次链接不该改掉它。
 
+## 它长什么样：聊天里的一个按钮
+
+那条链接在聊天气泡里**渲染成一枚药丸按钮**（`panel-ui/link-button.css`），不是一条下划线
+文字。样式归模块、不归壳：壳既不该认识 `#prodoc/` 这个前缀，也不该为它准备一套按钮样式
+——那会把模块的词汇钉回壳里。扩展的样式由 `vite.config.ts` 的 `inlineCss` 插件内联进
+`index.js`，运行期插进 `<head>`。
+
+两处实现细节，改样式时容易踩：
+
+| 细节 | 为什么 |
+|---|---|
+| 选择器写**两个属性**：`a[href^='#prodoc/'][href$='.md']` | 底层 Markdown 渲染器给正文链接定了 `.neumorphism-markdown-content a`（特异性 0,1,1；hover 0,2,1）。单写前缀选择器与它同分，谁赢取决于样式表加载顺序——而扩展的 style 是运行期插进 `<head>` 末尾的，顺序靠不住。两个属性把分数抬到 0,2,1 / hover 0,3,1，顺带收窄了命中范围 |
+| 限定 `.msg-item` 之内 | 文档画布里的正文也用同一个 Markdown 渲染器，而那里的 prodoc 链接**不会**走 `linkAction`（画布里的事件由渲染器自己消化）。样式化它等于把一个死控件打扮成可点的样子 |
+
+按钮用面板的主题变量着色（`--nm-primary-color` / `--nm-text-primary`），跟随明暗主题；
+hover 与 `:focus-visible` 都有独立样式（后者是必要的：按钮化之后它看着像控件，只给文字
+一个描边不够）。
+
 ## 跳不过去的时候
 
 失败必须说出来，安静不动是最坏的结果（用户会以为链接坏了或自己点错了）。四种情况：
@@ -153,6 +171,7 @@ function handleLink(href, context) {
 | 想改什么 | 动哪里 | 别忘了 |
 |---|---|---|
 | 链接的形状 | `links.rs`（生成）+ `link-intent.ts`（解析） | 两处规则必须逐条一致；各有一组对照测试 |
+| 按钮的样子 | `panel-ui/link-button.css` | 选择器必须限定 `.msg-item` 且写两个属性（见上一节的两条理由） |
 | 工具的参数 / 文案 | `prodoc_tool.rs`（宿主转发壳） | 命令名走常量 `DOCS_COMMAND` |
 | 点击怎么被接住 | Panel 的 `registry.ts` + `ChatView.vue` | Panel 要发版 |
 | 定位 / 高亮的样子 | 渲染器补丁 + `vendor/patches/README.md` | 必须同时在 `vendor-patches.test.ts` 留断言，否则升级 vendor 会静默丢掉 |

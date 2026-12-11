@@ -1,0 +1,63 @@
+/* 聊天正文里的「跳到文档图」按钮。
+ *
+ * ## 为什么这段 CSS 归模块，而不是归壳
+ *
+ * 链接的形状（`#prodoc/…` 且 `.md` 结尾）是本模块与它的工具之间的约定，
+ * 壳完全不需要知道——它只负责把点击交给认领的扩展（`hooks.linkAction`）。
+ * 呈现同理：**"我这个链接该长什么样"是模块的判断**，壳既不该认识这个前缀，
+ * 也不该为它准备一套按钮样式（那会把模块的词汇钉回壳里）。
+ *
+ * ## 为什么选择器要写两遍属性
+ *
+ * 底层的 Markdown 渲染器给正文链接定了 `color` 与 `:hover` 下划线
+ * （`.neumorphism-markdown-content a`，特异性 0,1,1；hover 时 0,2,1）。
+ * 单写 `a[href^="#prodoc/"]` 与它同分，谁赢取决于样式表加载顺序——而扩展的
+ * style 是运行期插进 `<head>` 末尾的，顺序靠不住。
+ *
+ * 两个属性把特异性抬到 0,2,1 / hover 0,3,1，稳定压过底层的下划线，同时
+ * **顺带收窄了命中范围**：只有以 `.md` 结尾的才可能是我们的链接。
+ */
+
+.msg-item a[href^='#prodoc/'][href$='.md'] {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 100%;
+  /* 上下留白比左右小：按钮在行内，两侧要挤，纵向要靠 padding 撑出可点面积。 */
+  padding: 2px 12px;
+  border: 1px solid color-mix(in srgb, var(--nm-primary-color) 42%, transparent);
+  border-radius: var(--nm-border-radius-full, 999px);
+  background: color-mix(in srgb, var(--nm-primary-color) 11%, transparent);
+  color: var(--nm-text-primary);
+  font-weight: 500;
+  line-height: 1.6;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--nm-transition-fast, 0.18s) ease,
+    border-color var(--nm-transition-fast, 0.18s) ease,
+    box-shadow var(--nm-transition-fast, 0.18s) ease;
+}
+
+/* 悬停：底色加深 + 一圈很淡的外扩，让它像"按得下去"，而不是一段变色的文字。
+ * 下划线必须显式关掉——底层的 `a:hover` 会给链接加回来。 */
+@media (hover: hover) {
+  .msg-item a[href^='#prodoc/'][href$='.md']:hover {
+    border-color: color-mix(in srgb, var(--nm-primary-color) 70%, transparent);
+    background: color-mix(in srgb, var(--nm-primary-color) 20%, transparent);
+    text-decoration: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--nm-primary-color) 14%, transparent);
+  }
+}
+
+/* 键盘走到这里时要有可见焦点：按钮化之后它看着像控件，只给文字一个描边不够。 */
+.msg-item a[href^='#prodoc/'][href$='.md']:focus-visible {
+  outline: 2px solid var(--nm-primary-color);
+  outline-offset: 2px;
+  text-decoration: none;
+}
+
+/* 按下时轻微下沉（位移只有 1px：行内元素走太远会让整段文字跳）。 */
+.msg-item a[href^='#prodoc/'][href$='.md']:active {
+  background: color-mix(in srgb, var(--nm-primary-color) 26%, transparent);
+}

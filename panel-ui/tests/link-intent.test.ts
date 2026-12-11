@@ -103,3 +103,30 @@ describe('意图：取一次即清', () => {
     expect(linkIntentRevision.value).toBe(before + 2);
   });
 });
+
+describe('按钮外观：样式必须跟着扩展走', () => {
+  // 这条守的是"样式别在构建里丢掉"。`import './link-button.css'` 依赖
+  // `vite.config.ts` 的 inlineCss 插件把产物里的 css asset 抽出来内联进
+  // `index.js`——插件一坏，样式就静默消失：链接还是能点、只是退回成一条
+  // 下划线文字，而命令行里没有任何提示。
+  it('源码里 import 了按钮样式（否则构建产物不会有它）', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../index.ts', import.meta.url), 'utf8');
+    expect(src).toContain("import './link-button.css';");
+  });
+
+  it('样式表的选择器能压过底层链接样式，且只命中本模块的链接', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync(new URL('../link-button.css', import.meta.url), 'utf8');
+    // 双属性选择器：特异性 0,2,1（hover 0,3,1），稳定压过 Markdown 渲染器的
+    // `.neumorphism-markdown-content a`（0,1,1 / hover 0,2,1）——单写前缀选择器
+    // 是同分，谁赢取决于样式表加载顺序，而扩展的 style 是运行期插的。
+    expect(css).toContain("a[href^='#prodoc/'][href$='.md']");
+    // 限定在聊天气泡内：文档画布里的正文也用同一个 Markdown 渲染器，而那里
+    // 的 prodoc 链接不会走 `linkAction`（点了没反应）。样式化它等于把一个
+    // 死控件打扮成可点的样子。
+    expect(css).toMatch(/\.msg-item a\[href\^/);
+    // hover 必须显式关掉下划线——底层 `a:hover` 会给链接加回来。
+    expect(css).toMatch(/:hover\s*\{[^}]*text-decoration:\s*none/);
+  });
+});

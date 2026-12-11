@@ -47,6 +47,11 @@ import {
 } from './prodoc';
 import { dispatchWriteAcks } from './write';
 import { parseLink, setLinkIntent } from './link-intent';
+// 聊天正文里那条链接的**按钮外观**。样式必须内联进 JS（浏览器原生 ES 模块
+// 不支持 `import "x.css"`），由 `vite.config.ts` 的 inlineCss 插件在构建期
+// 从产物里抽出来、运行期插进 `<head>`——所以这里 import 一下就够了，不需要
+// 任何运行期代码。为什么样式归模块见该文件头部。
+import './link-button.css';
 
 /** 一个文档根的当前状态。 */
 export interface ProDocEntry {
