@@ -31,6 +31,30 @@ const FILES = {
 
 let mounted: { unmount: () => void } | null = null;
 
+// ── 图标（补丁 2026-12-icons）─────────────────────────────────────────
+// 头部按钮原先是一串 emoji（📚 / 🔍 / ✏️ / 💾 / 🗺 …）。它们不属于任何一套
+// 图标几何：字形宽度、基线、粗细都跟着字体走，各平台渲染出来也不一样。
+// 现在全部换成 ui-frame 注册表的 `NeumorphismIcon`。
+//
+// 这条断言守两件事：**emoji 没回来**，以及**图标真的渲染成了 svg**（只把字符
+// 删掉、忘了插组件，看起来也会"没有 emoji"，但按钮会变成空白）。
+describe('图标全部来自 ui-frame（补丁 2026-12-icons）', () => {
+  it('头部按钮渲染成 svg 图标，且不含 emoji / 符号字符', () => {
+    mountViewer();
+    const host = document.body.lastElementChild as HTMLElement;
+    const header = host.querySelector('header');
+    expect(header, '渲染器应有头部').not.toBeNull();
+
+    // ① 没有 emoji、也没有当图标用的符号字符（▾ ▸ ✓ ✕ ↶ ↷ ↗ …）。
+    const text = header!.textContent ?? '';
+    expect(text).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/u);
+    expect(text).not.toMatch(/[\u2190-\u21FF\u25A0-\u25FF]/);
+
+    // ② 图标是 svg（`NeumorphismIcon` 的载体），不是一段文字。
+    expect(header!.querySelectorAll('svg.nm-icon, svg').length).toBeGreaterThan(2);
+  });
+});
+
 function mountViewer(): HTMLElement {
   const host = document.createElement('div');
   document.body.appendChild(host);

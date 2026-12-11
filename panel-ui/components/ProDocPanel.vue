@@ -335,7 +335,8 @@ watch(
             >
               <span class="prodoc-depth-label">层级</span>
               <span class="prodoc-depth-value">{{ currentDepthLabel }}</span>
-              <span class="prodoc-depth-caret" aria-hidden="true">▾</span>
+              <!-- 折叠指示走注册表语义（原来是字符 ▾：字形宽度与基线跟着字体走）。 -->
+              <PanelIcon class="prodoc-depth-caret" name="chevron-down" :size="12" />
             </button>
             <ul v-if="depthOpen" class="prodoc-depth-menu" role="listbox" aria-label="层级">
               <li
@@ -621,11 +622,11 @@ watch(
   font-weight: 600;
 }
 
+/* 尺寸由 `:size` 给（12 档）；这里只管不收缩与旋转动画。 */
 .prodoc-depth-caret {
-  font-size: 10px;
-  line-height: 1;
+  flex: 0 0 auto;
   opacity: 0.7;
-  transition: transform 0.15s;
+  transition: transform var(--nm-transition-fast);
 }
 
 .prodoc-depth-trigger[aria-expanded='true'] .prodoc-depth-caret {

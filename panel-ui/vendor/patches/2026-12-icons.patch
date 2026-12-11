@@ -1,0 +1,230 @@
+diff --git a/panel-ui/vendor/prodoc-renderer/index.js b/panel-ui/vendor/prodoc-renderer/index.js
+@@ -1,7 +1,9 @@
+ import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, isRef as l, nextTick as u, normalizeClass as d, normalizeStyle as f, onBeforeUnmount as p, onMounted as m, openBlock as h, ref as g, renderList as _, resolveDynamicComponent as ee, toDisplayString as v, unref as y, vModelText as te, watch as b, withCtx as x, withDirectives as ne, withKeys as S, withModifiers as C } from "vue";
+-import { NeumorphismBadge as re, NeumorphismCanvas as ie, NeumorphismModal as w, NeumorphismPopover as ae, NeumorphismToastProvider as E, useTheme as D, useTouchDevice as oe } from "@echolab-auto/ui-frame";
++import { NeumorphismBadge as re, NeumorphismCanvas as ie, NeumorphismIcon as NI, NeumorphismModal as w, NeumorphismPopover as ae, NeumorphismToastProvider as E, useTheme as D, useTouchDevice as oe } from "@echolab-auto/ui-frame";
+ import { DocFlowCanvas as se, DocViewer as O, MarkdownEditor as ce, MarkdownRenderer as le, MarkdownRenderer as ue, writeFlowNodePosition as de } from "@echolab-auto/ui-frame/doc";
+ import "@echolab-auto/ui-frame/dist/style.css";
++/** 补丁 2026-12-icons：按钮里"图标 + 文字"。几何来自 ui-frame 注册表，不在这里画。 */
++const pdI = (name, text) => [s(NI, { name, size: 14 }), o(text)];
+ //#region src/composables/usePointerSession.ts
+ var fe = [];
+ function pe(e) {
+@@ -1929,9 +1931,9 @@
+ 			G.value = n, ar.value = t.routes, layoutSavedFlag.value = false;
+ 		}
+ 		/**
+-		 * 💾 保存布局：把覆盖表里的坐标写回各文件的参数区。
++		* 保存布局：把覆盖表里的坐标写回各文件的参数区。
+ 		 *
+-		 * 与编辑模式的「💾 保存」（Er）是两条独立通道：那个存内容草稿，需要先进
++		 * 与编辑模式的「保存」（Er）是两条独立通道：那个存内容草稿，需要先进
+ 		 * 编辑模式；这个存坐标，预览态就能点——重排完不该被迫进编辑模式才能落盘。
+ 		 *
+ 		 * 只处理 docPath 非空、且坐标确实与文件不同的框：分组超节点是渲染期构造
+@@ -1963,7 +1965,7 @@
+ 				let o = O.files[a];
+ 				if (o === void 0) continue;
+ 				// 有未保存的正文草稿：跳过。这里只能用磁盘原文当基准，拿它去写
+-				// 坐标会把草稿里的正文改动一并冲掉——那篇交给编辑模式的「💾 保存」。
++				// 坐标会把草稿里的正文改动一并冲掉——那篇交给编辑模式的「保存」。
+ 				if (M.value.has(a)) {
+ 					d++;
+ 					continue;
+@@ -2342,7 +2344,7 @@
+ 		m(() => {
+ 			window.addEventListener("keydown", Vi), window.addEventListener("popstate", Wi);
+ 			let e = Re();
+-			e > 0 && (q.value = !0, u(() => j(`已恢复 ${e} 项上次未保存的图修改，可「💾 保存」或「↩ 放弃更改」`, "info", 6e3))), U.value || u(() => requestAnimationFrame(() => Yn.value?.fit?.())), tt();
++			e > 0 && (q.value = !0, u(() => j(`已恢复 ${e} 项上次未保存的图修改，可「保存」或「放弃更改」`, "info", 6e3))), U.value || u(() => requestAnimationFrame(() => Yn.value?.fit?.())), tt();
+ 			// 挂载即带焦点（从聊天链接直接进来）：排在 `fit()` 的 rAF 之后，
+ 			// 否则刚居中就又被 fit 拉回全图。
+ 			O.focusPath && u(() => requestAnimationFrame(() => locateFocus()));
+@@ -2522,7 +2524,7 @@
+ 				Bi(e);
+ 				return;
+ 			}
+-			xr("删除文档", `「${e.title}」（${e.docPath}）将在「💾 保存」后从磁盘删除，保存前可撤销。确定标记删除？`, () => Bi(e));
++			xr("删除文档", `「${e.title}」（${e.docPath}）将在「保存」后从磁盘删除，保存前可撤销。确定标记删除？`, () => Bi(e));
+ 		}
+ 		function Bi(e) {
+ 			let t = L();
+@@ -2722,7 +2724,7 @@
+ 			O.files[e] && (U.value = e);
+ 		}
+ 		return (t, u) => (h(), i("div", gt, [a("header", _t, [
+-			u[19] ||= a("span", { class: "pd-graph-brand" }, "📚 ProDoc", -1),
++			u[19] ||= a("span", { class: "pd-graph-brand" }, pdI("book", "ProDoc")),
+ 			U.value ? (h(), i("span", vt, v(Hi.value), 1)) : r("", !0),
+ 			a("div", yt, [
+ 				U.value ? r("", !0) : (h(), i(e, { key: 0 }, [
+@@ -2733,68 +2735,68 @@
+ 							title: "撤销（Ctrl+Z）",
+ 							"aria-label": "撤销",
+ 							onClick: Ne
+-						}, "↶", 8, bt),
++						}, pdI("undo", ""), 8, bt),
+ 						a("button", {
+ 							class: "pd-back-btn",
+ 							disabled: I.value.length === 0,
+ 							title: "重做（Ctrl+Shift+Z / Ctrl+Y）",
+ 							"aria-label": "重做",
+ 							onClick: Pe
+-						}, "↷", 8, xt),
++						}, pdI("redo", ""), 8, xt),
+ 						a("button", {
+ 							class: "pd-back-btn",
+ 							disabled: !Ee.value || Tr.value,
+ 							onClick: Er
+-						}, "💾 保存", 8, St),
++						}, pdI("save", " 保存"), 8, St),
+ 						Ee.value ? (h(), i("button", {
+ 							key: 0,
+ 							class: "pd-back-btn",
+ 							disabled: Tr.value,
+ 							onClick: Dr
+-						}, "↩ 放弃更改", 8, Ct)) : (h(), i("button", {
++						}, pdI("undo", " 放弃更改"), 8, Ct)) : (h(), i("button", {
+ 							key: 1,
+ 							class: "pd-back-btn pd-back-btn--active",
+ 							onClick: Or
+-						}, "✓ 完成"))
++						}, pdI("check", " 完成")))
+ 					], 64)) : (h(), i("button", {
+ 						key: 0,
+ 						class: "pd-back-btn",
+ 						onClick: Or
+-					}, "🛠 编辑图")),
++					}, pdI("wrench", " 编辑图"))),
+ 					a("button", {
+ 						class: "pd-back-btn",
+ 						disabled: layoutDoneFlag.value,
+ 						title: layoutDoneFlag.value ? "这批坐标已写回文件；要重新排布请刷新后点「分层重排」" : void 0,
+ 						onClick: mr
+-					}, v(layoutDoneFlag.value ? "✓ 布局已保存" : G.value ? "↩ 恢复坐标" : "🧭 分层重排"), -2),
++					}, [s(NI, { name: layoutDoneFlag.value ? "check" : G.value ? "undo" : "grid", size: 14 }), o(" " + (layoutDoneFlag.value ? "布局已保存" : G.value ? "恢复坐标" : "分层重排"))], -2),
+ 					G.value && !layoutDoneFlag.value ? (h(), i("button", {
+ 						key: 3,
+ 						class: "pd-back-btn",
+ 						disabled: layoutSavingFlag.value,
+ 						title: "把这些坐标写回各文件参数区",
+ 						onClick: saveRelayout
+-					}, "💾 保存布局", -2)) : r("", !0),
++					}, pdI("save", " 保存布局"))) : r("", !0),
+ 				], 64)),
+ 				a("button", {
+ 					class: "pd-back-btn pd-search-btn",
+ 					title: "搜索文档（Ctrl/Cmd+K）",
+ 					onClick: In
+-				}, " 🔍 搜索 "),
++				}, pdI("search", " 搜索 ")),
+ 				U.value ? (h(), i(e, { key: 1 }, [Xi.value ? (h(), i(e, { key: 1 }, [a("button", {
+ 					class: "pd-back-btn",
+ 					disabled: !$i.value,
+ 					onClick: ra
+-				}, "💾 保存", 8, Tt), a("button", {
++				}, pdI("save", " 保存"), 8, Tt), a("button", {
+ 					class: "pd-back-btn",
+ 					onClick: na
+-				}, "👁 预览")], 64)) : (h(), i("button", {
++				}, pdI("eye", " 预览"))], 64)) : (h(), i("button", {
+ 					key: 0,
+ 					class: "pd-back-btn",
+ 					onClick: ea
+-				}, "✏️ 编辑")), a("button", {
++				}, pdI("pencil", " 编辑"))), a("button", {
+ 					class: "pd-back-btn",
+ 					onClick: Ji
+-				}, "🗺 返回图")], 64)) : r("", !0),
++				}, pdI("map", " 返回图"))], 64)) : r("", !0),
+ 				z.value.warnings.length ? (h(), n(y(ae), {
+ 					key: 2,
+ 					trigger: "click",
+@@ -2806,7 +2808,7 @@
+ 							class: "pd-back-btn",
+ 							type: "button",
+ 							title: "解析告警明细"
+-						}, "⚠️", -1)]]),
++						}, [s(NI, { name: "warning", size: 14 })])]]),
+ 						_: 1
+ 					}, 8, ["value"])])]),
+ 					content: x(() => [a("ul", Dt, [(h(!0), i(e, null, _(z.value.warnings, (e) => (h(), i("li", { key: e }, v(e), 1))), 128))])]),
+@@ -2988,7 +2990,7 @@
+ 							u[23] ||= a("span", {
+ 								class: "pd-doc-box__icon",
+ 								"aria-hidden": "true"
+-							}, "↗", -1)
++							}, [s(NI, { name: "external", size: 12 })])
+ 						])),
+ 						q.value ? r("", !0) : (h(), i("button", {
+ 							key: 2,
+@@ -2998,16 +3000,16 @@
+ 							title: "编辑文档",
+ 							onClick: C((e) => ta(t.docPath), ["stop"]),
+ 							onKeydown: [S(C((e) => ta(t.docPath), ["stop"]), ["enter"]), S(C((e) => ta(t.docPath), ["stop"]), ["space"])]
+-						}, "✏️", 40, Wt)),
++						}, [s(NI, { name: "pencil", size: 12 })], 40, Wt)),
+ 						q.value && c.deleteHandler ? (h(), i("button", {
+ 							key: 3,
+ 							type: "button",
+ 							class: d(["pd-doc-box__delete", { "pd-doc-box__delete--armed": N.value.has(t.docPath) }]),
+ 							"aria-label": N.value.has(t.docPath) ? `撤销删除 ${t.title}` : `删除 ${t.title}`,
+-							title: N.value.has(t.docPath) ? "撤销删除标记" : "标记删除（💾 保存后生效）",
++							title: N.value.has(t.docPath) ? "撤销删除标记" : "标记删除（保存后生效）",
+ 							onClick: C((e) => zi(t), ["stop"]),
+ 							onPointerdown: u[1] ||= C(() => {}, ["stop"])
+-						}, v(N.value.has(t.docPath) ? "↩" : "✕"), 43, Gt)) : r("", !0),
++						}, s(NI, { name: N.value.has(t.docPath) ? "undo" : "close", size: 14 }), 43, Gt)) : r("", !0),
+ 						q.value ? (h(), i(e, { key: 4 }, _([
+ 							"top",
+ 							"right",
+@@ -3039,7 +3041,7 @@
+ 						"aria-label": `删除连线 ${Q.value.fromTitle} → ${Q.value.toTitle}`,
+ 						title: "删除连线（Delete）",
+ 						onClick: C(Oi, ["stop"])
+-					}, "✕", 12, Xt)) : r("", !0),
++					}, [s(NI, { name: "close", size: 14 })], 12, Xt)) : r("", !0),
+ 					q.value && Q.value && mi.value && mi.value.edgeId === Q.value.id ? ne((h(), i("input", {
+ 						key: 2,
+ 						ref_key: "labelInputEl",
+@@ -3098,19 +3100,19 @@
+ 					class: d(["pd-edit-toolbar__btn", { "pd-edit-toolbar__btn--active": J.value === "select" }]),
+ 					title: "选择工具（Esc）",
+ 					onClick: u[12] ||= (e) => J.value = "select"
+-				}, "🖱 选择", 2),
++				}, pdI("pointer", " 选择"), 2),
+ 				a("button", {
+ 					type: "button",
+ 					class: d(["pd-edit-toolbar__btn", { "pd-edit-toolbar__btn--active": J.value === "link" }]),
+ 					title: "连线工具：从任意框拖到目标框创建连线",
+ 					onClick: u[13] ||= (e) => J.value = "link"
+-				}, "🔗 连线", 2),
++				}, pdI("link", " 连线"), 2),
+ 				a("button", {
+ 					type: "button",
+ 					class: d(["pd-edit-toolbar__btn", { "pd-edit-toolbar__btn--active": J.value === "node" }]),
+ 					title: "节点工具：点画布空白创建新文档框",
+ 					onClick: u[14] ||= (e) => J.value = "node"
+-				}, "📄 节点", 2)
++				}, pdI("file", " 节点"), 2)
+ 			])) : r("", !0),
+ 			pt.value ? (h(), i("div", {
+ 				key: 3,
+@@ -3124,7 +3126,7 @@
+ 					u[26] ||= a("span", {
+ 						class: "pd-search-icon",
+ 						"aria-hidden": "true"
+-					}, "🔍", -1),
++					}, [s(NI, { name: "search", size: 14 })]),
+ 					ne(a("input", {
+ 						ref_key: "searchInputRef",
+ 						ref: Bn,
+@@ -3141,7 +3143,7 @@
+ 						class: "pd-search-close",
+ 						"aria-label": "关闭搜索",
+ 						onClick: Ln
+-					}, "✕")
++					}, [s(NI, { name: "close", size: 14 })])
+ 				]),
+ 				a("div", ln, [jn.value.trim() ? Fn.value.length === 0 ? (h(), i("p", dn, " 没有匹配「" + v(jn.value) + "」的内容 ", 1)) : (h(), i("ul", fn, [(h(!0), i(e, null, _(Fn.value, (t, n) => (h(), i("li", {
+ 					key: `${t.boxId}-${t.kind}-${n}`,

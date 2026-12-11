@@ -279,3 +279,32 @@ describe('补丁 2026-12-focus-node（从聊天链接定位到某一篇）', () 
     expect(css).toContain('@keyframes pd-focus-pulse');
   });
 });
+
+describe('补丁 2026-12-icons（emoji 换成 ui-frame 图标）', () => {
+  it('从 ui-frame 引入了 NeumorphismIcon', () => {
+    expect(renderer).toContain('NeumorphismIcon as NI');
+  });
+
+  it('图标 + 文字的 helper 只按名字取注册表，不自己画几何', () => {
+    expect(renderer).toContain('const pdI = (name, text) => [s(NI, { name, size: 14 }), o(text)]');
+  });
+
+  it('头部按钮一个 emoji 都不剩', () => {
+    // 抽出来判，避免注释里的说明文字误伤（文档段落提到 emoji 是合理的）。
+    const emoji = renderer.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/gu);
+    expect(emoji, `还剩：${(emoji ?? []).join(' ')}`).toBeNull();
+  });
+
+  it('当图标用的符号字符也没了（保留下来的只在文案里当标点）', () => {
+    // ↶ ↷ ✓ ✕ ↗ 这些一旦出现在 JSX children 里就是"用字符当图标"。
+    for (const ch of ['↶', '↷', '✓', '✕', '↗', '▾', '▸']) {
+      expect(renderer, `还剩 ${ch}`).not.toContain(ch);
+    }
+  });
+
+  it('关键按钮都指向真实语义', () => {
+    for (const name of ['book', 'wrench', 'grid', 'search', 'save', 'undo', 'redo', 'check', 'eye', 'pencil', 'map', 'warning', 'external', 'close', 'pointer', 'link']) {
+      expect(renderer, `缺 ${name}`).toContain(`"${name}"`);
+    }
+  });
+});

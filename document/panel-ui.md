@@ -120,6 +120,19 @@ title: 面板 UI
 5 个选项的**文字**都在 DOM 里、选中后 `maxDepth` 真的传到了画布、点别处能收起——纯函数
 测试与 SSR 都证明不了这三件事。
 
+## 图上的图标
+
+画布头部、搜索框、编辑工具栏的图标全部来自 ui-frame 注册表（`NeumorphismIcon`），
+不是 emoji——这是 `2026-12-icons` 补丁做的（见 `vendor/patches/README.md`）。
+
+渲染器是 vendored 产物，它本来就 import 了 `@echolab-auto/ui-frame`，所以这里只是
+**多用了一个导出**，没有引入新依赖。逐处替换集中在 `index.js`，用一个小 helper
+`pdI(name, text)` 把「图标 + 文字」拼成 children。
+
+守卫在 `tests/renderer-smoke.test.ts`：真挂载渲染器后断言头部既不含 emoji/符号字符、
+也确实渲染出了 svg——**两条都要**，因为"只删字符忘了插组件"在 DOM 上看起来同样干净
+（按钮变空白）。
+
 ## 从聊天链接跳进来
 
 正文里的定位链接由 `hooks.linkAction` 接住：解析 → 落一次性意图（`link-intent.ts` 的单槽

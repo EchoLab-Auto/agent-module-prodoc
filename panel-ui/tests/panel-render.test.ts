@@ -70,7 +70,10 @@ describe('层级下拉（自绘，替代原生 select）', () => {
     expect(trigger.exists()).toBe(true);
     expect(trigger.text()).toContain('层级');
     expect(trigger.text()).toContain('全部'); // 缺省档位
-    expect(trigger.text()).toContain('▾'); // 没有箭头就会被当成纯文字
+    // 箭头是图标（原来是字符 ▾）。没有它，触发器看起来就是一段纯文字。
+    // 测试里 PanelIcon 是替身（渲染成 `<i class="stub-icon">`），所以判据是
+    // "触发器里有一个图标元素"而不是"有个 svg"。
+    expect(trigger.find('.stub-icon, svg').exists()).toBe(true);
     wrapper.unmount();
   });
 

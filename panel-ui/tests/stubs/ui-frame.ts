@@ -29,6 +29,35 @@ export const NeumorphismThemeToggle = defineComponent({
   },
 });
 
+/**
+ * 图标替身：渲染成**真的 svg**。
+ *
+ * 为什么不返一个空 div：vendored 渲染器把 emoji 换成图标后，「图标有没有真的
+ * 画出来」是冒烟测试唯一的信号。替身若渲染空节点，`名 = undefined`（漏导出）
+ * 与「正常渲染」在 DOM 上完全一样（都是一个空注释），那条断言就白写了。
+ *
+ * 几何不在这里：它属于 ui-frame 注册表，替身给的只是一根占位线。
+ */
+export const NeumorphismIcon = defineComponent({
+  name: 'NeumorphismIcon',
+  props: { name: { type: String, default: 'close' }, size: { type: [String, Number], default: 'sm' } },
+  setup(props) {
+    return () =>
+      h(
+        'svg',
+        {
+          class: 'nm-icon',
+          'data-icon': props.name,
+          width: 14,
+          height: 14,
+          viewBox: '0 0 24 24',
+          'aria-hidden': 'true',
+        },
+        [h('path', { d: 'M0 0h24v24H0z' })],
+      );
+  },
+});
+
 export const NeumorphismToastProvider = defineComponent({
   name: 'NeumorphismToastProvider',
   setup(_, { slots, expose }) {

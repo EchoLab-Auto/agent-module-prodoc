@@ -370,3 +370,39 @@ style，把一条 CSS 规则变成每个框一次计算，还会与用户手调�
 **升级 vendor 时**：在新产物里搜 `DocGraphViewer` 的 props 块，重放上面五条。
 `tests/vendor-patches.test.ts` 有四条断言（props / emit / `locateFocus` 的
 三件事 / CSS 高亮），漏一条就红。
+
+## `2026-12-icons.patch` — 把画布里的 emoji 换成 ui-frame 图标
+
+**症状**：文档画布的头部按钮、搜索框、编辑工具栏里全是 emoji：`📚 ProDoc`、
+`🔍 搜索`、`✏️ 编辑`、`🗺 返回图`、`💾 保存`、`🧭 分层重排`、`🖱 选择`、
+`🔗 连线`、`📄 节点`，还有 `↶ ↷ ✓ ✕ ↗ ⚠️` 这些当图标用的符号字符。
+
+**原因**：渲染器原本是一个独立的演示应用，按钮里放 emoji 最省事。集成进面板后
+就与图标规范冲突了——`document/panel/icons.md` 明令禁止用 emoji / 符号字符充当
+控件图标，理由是它们**不属于任何一套几何**：字形宽度、基线、粗细都跟着字体走，
+各平台渲染出来不一样，也没法跟随 `currentColor` 之外的任何主题细节。
+
+**补丁内容**（`vendor/prodoc-renderer/index.js`）：
+
+1. 从 `@echolab-auto/ui-frame` 多引一个 `NeumorphismIcon`（别名 `NI`）；
+2. 加一个模块级 helper `pdI(name, text)` —— 返回 `[图标 vnode, 文本 vnode]`，
+   给 `a()` 当 children 用。**几何一行都没在这里画**，全部按名字取注册表；
+3. 逐处替换：`book` / `wrench` / `grid` / `search` / `save` / `undo` / `redo` /
+   `check` / `eye` / `pencil` / `map` / `warning` / `external` / `close` /
+   `pointer` / `link` / `file`；
+4. 动态文案那处（`布局已保存 / 恢复坐标 / 分层重排`）图标跟着状态变：
+   `check` / `undo` / `grid`；
+5. 文案里引用的「💾 保存」「↩ 放弃更改」一并去掉 emoji——按钮已经变成图标，
+   文案里再带一个字符就指错了东西。
+
+**为什么不逐个删字符、靠 CSS 画伪元素**：那等于在样式表里再塞一套图标几何，
+下次换主题或调线宽时又要改第二遍。
+
+**升级 vendor 时**：在新产物里搜上面那串 emoji 与符号字符，逐个替换成
+`pdI(...)` / `s(NI, { name, size })`；头部按钮的 children 从字符串变成数组后，
+原来紧跟的 patchFlag（`-1` / `8`）多数要一并去掉。
+
+守卫在 `tests/renderer-smoke.test.ts`：真挂载渲染器，断言头部**不含** emoji 与
+符号字符，且**确实渲染出了 svg**（只删字符忘了插组件，按钮会静默变空白——那
+两种失败在 DOM 上看起来一样，所以两条都要断言）。测试替身
+`tests/stubs/ui-frame.ts` 也补了 `NeumorphismIcon`，同样渲染成真 svg。
