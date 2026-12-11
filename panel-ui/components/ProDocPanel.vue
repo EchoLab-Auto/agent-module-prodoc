@@ -814,6 +814,12 @@ watch(
   min-height: 0;
   /* 画布要明确的可用高度，否则 auto 布局会塌成 0。 */
   position: relative;
+  /* 双保险：渲染器根节点写的是 `height:100%`（百分比），这里再用 flex 让它
+     拉伸——百分比在少数嵌套场景下会解析成 auto，那时它会长到内容高、被外层
+     裁掉，表现就是"滚不到底"。flex 拉伸不依赖百分比。 */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   /* **全出血**：抵消 `.prodoc-panel` 的 12px 内距。
      为什么值得这么做——画布区域白得 24px 宽；更实际的是对齐：渲染器头部
      自己有 12px 内距，若画布再被父级缩进 12px，两条工具栏的左沿就差 12px

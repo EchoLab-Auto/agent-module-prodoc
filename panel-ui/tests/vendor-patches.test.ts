@@ -341,3 +341,40 @@ describe('补丁 2026-12-ui-layout（画布高度与两条工具栏的对齐）'
     expect(rule, '原来是 4px/8px 的硬阴影，与面板的玻璃质感不搭').toContain('2px 2px 5px');
   });
 });
+
+describe('补丁 2026-12-doc-scroll（正文滚动到底）', () => {
+  it('滚动容器绝对填充，不依赖百分比高度链', () => {
+    // `height:100%` 在嵌套 flex 里可能解析成 auto——那时容器长到内容高、
+    // 被祖先 `overflow:hidden` 裁掉，表现就是"滚不到底，也没有滚动条"。
+    const rule = css.match(/\.pd-doc-view\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('position:absolute');
+    expect(rule).toContain('inset:0');
+    expect(rule, '别再用百分比高度').not.toContain('height:100%');
+  });
+
+  it('底部留出余量，最后一行不贴着容器边', () => {
+    const rule = css.match(/\.pd-doc-view\{([^}]*)\}/)?.[1] ?? '';
+    // 20px 20px 48px：上下 20、底部 48。
+    expect(rule).toMatch(/padding:20px 20px 48px/);
+  });
+
+  it('滚轮在正文里滚到头不再传给外层（避免"滚了但页面不动"的错觉）', () => {
+    expect(css.match(/\.pd-doc-view\{([^}]*)\}/)?.[1] ?? '').toContain(
+      'overscroll-behavior:contain',
+    );
+  });
+
+  it('侧栏目录的高度上限跟随容器，不跟随视口', () => {
+    // 原来是 calc(100vh - 100px)：面板里可用高度远小于视口，目录比滚动区还高，
+    // sticky 贴不住、底部被裁。
+    expect(css).toContain('.pd-doc-view{container-type:size}');
+    expect(css).toMatch(/\.pd-doc-view \.neumorphism-toc\{max-height:calc\(100cqh/);
+    expect(css, '不该再用 100vh 算目录高度').not.toMatch(
+      /\.pd-doc-view \.neumorphism-toc\{[^}]*100vh/,
+    );
+  });
+
+  it('渲染器根可被 flex 收缩（min-height:0），否则撑破父容器', () => {
+    expect(css).toMatch(/\.pd-graph-viewer\{[^}]*min-height:0/);
+  });
+});

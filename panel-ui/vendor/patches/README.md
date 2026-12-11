@@ -444,3 +444,43 @@ style，把一条 CSS 规则变成每个框一次计算，还会与用户手调�
 **升级 vendor 时**：在上面五条规则里重新对一遍值。守卫在
 `tests/vendor-patches.test.ts` 的「2026-12-ui-layout」一节——五条各一条断言，
 CSS 被整体覆盖时会红。
+
+## `2026-12-doc-scroll.patch` — 正文滚不到底
+
+**症状**：点开一个节点看正文，往下滚，**最后一段永远看不到**——滚到底之后内容还
+被切着一截；有时干脆没有滚动条，滚轮怎么滚页面都不动。
+
+**原因**（三件事叠在一起，任一条都足以造成这个症状）：
+
+1. **滚动容器靠百分比高度**。`.pd-doc-view{height:100%}` 挂在 `.pd-graph-main`
+   下面，中间隔着几层 flex 项。百分比高度只有在**每一环都是确定高度**时才成立；
+   只要有一环是 auto，它就退化成内容高——于是容器长到和内容一样高，内部不再
+   滚动，多出来的部分被祖先的 `overflow:hidden` 直接裁掉。屏幕上看不到滚动条，
+   也滚不动。
+2. **侧栏目录的高度上限按视口算**。`.neumorphism-toc{max-height:calc(100vh - 100px);
+   position:sticky;top:20px}`。它住在滚动区里，而面板的可用高度远小于视口：目录
+   比滚动区还高，sticky 一旦超过滚动区高度就贴不住，它的底部被裁；预留给正文的
+   横向空间也随之变形。
+3. **滚到头之后滚轮继续传给外层**。没有 `overscroll-behavior`，滚到边界时事件
+   冒泡到面板，看起来像"内容还没到底，但页面不动了"。
+
+**补丁内容**：
+
+| 改动 | 为什么 |
+|---|---|
+| `.pd-doc-view` 从 `height:100%` 改成 `position:absolute;inset:0` | 绝对定位按父级 padding box 定尺寸，不依赖百分比链。父级 `.pd-graph-main` 本来就是 `position:relative` |
+| `padding` 20px → `20px 20px 48px` | 最后一行不再贴着容器边（原来只有 20px，滚动到底时几乎顶到边） |
+| 加 `overscroll-behavior:contain` | 滚到边界后不再把滚轮传给外层 |
+| `.pd-doc-view{container-type:size}` + 目录 `max-height:calc(100cqh - 40px)` | 目录高度跟随**容器**而不是视口。容器查询单位正好表达"滚动区多高我就多高" |
+| `.pd-graph-viewer` 补 `min-height:0` | flex 子项默认 `min-height:auto`，内容高时会撑破父容器而不是收缩 |
+
+**顺带修掉一个顺序 bug**：原来有 `.pd-doc-view{padding:20px}` 写在
+`.pd-doc-view--editing{padding:0}` **之后**，两者特异性相同、后者被覆盖——编辑
+模式一直在用 20px 内距，与 `overflow:hidden` 的意图矛盾。合并成一条后消失。
+
+**配套改动在面板侧**：`.prodoc-canvas` 加 `display:flex` + `overflow:hidden`，
+让渲染器根节点靠 flex 拉伸（第二条保险：即使百分比解析失败也不会撑破）。
+
+**升级 vendor 时**：守住五条——`position:absolute` / `inset:0` / 底部 48px /
+`overscroll-behavior` / 目录的 `100cqh`。`tests/vendor-patches.test.ts` 的
+「2026-12-doc-scroll」一节五条各一断言。
