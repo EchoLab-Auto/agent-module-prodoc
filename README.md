@@ -150,13 +150,12 @@ PANEL_UI_EXTENSIONS="/path/to/agent-module-workspace/panel-ui:/path/to/agent-mod
    roots = ["/srv/docs"]
    ```
 
-5. 宿主侧的工具是**转发壳**（`agent-module-loop` 的 `agent/prodoc_tool.rs`）：
-   `prodoc_check` 按 `commands::CHECK_COMMAND` 分发，`prodoc_docs` 按
-   `commands::DOCS_COMMAND` 分发——工具名与命令名共用常量，避免两处字面量漂移。
+5. 宿主侧的两个工具是**转发壳**（`agent-module-loop` 的 `agent/prodoc_tool.rs`）：
+   `prodoc_check` / `prodoc_docs` 分别按 `CHECK_COMMAND` / `DOCS_COMMAND` 分发。工具名
+   与命令名共用常量——两处写死字面量，漂移后的表现是"工具在，但永远说模块未启用"。
 
-`prodoc_docs` 生成"点一下就跳到文档图某个节点"的链接（用户在聊天里点 → 面板切到
-「文档」视图并把这个框居中）。链接形状、点击链路与失败处理见
-[定位链接与跳转](document/links.md)。
+`prodoc_docs` 给的是"点一下就跳到文档图那个节点"的链接：用户在聊天里点，面板切到「文档」
+视图并把这个框居中。链路见[定位链接与跳转](document/links.md)。
 
 模块 id 是 `echo-agent.prodoc`（运行期标识，出现在配置 / 面板门控 / 持久化状态里），
 **不随 crate 名变**。

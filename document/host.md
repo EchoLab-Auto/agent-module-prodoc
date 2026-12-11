@@ -56,15 +56,15 @@ roots = ["/root/work/agent-module-prodoc"]
 | `prodoc_check` | `commands::CHECK_COMMAND` | 检查文档图结构，回执排版后交给模型 |
 | `prodoc_docs` | `commands::DOCS_COMMAND` | 列文档清单 / 取某篇的[定位链接](./links.md) |
 
-工具名与命令名共用常量：两处写死字面量的话，一旦漂移，表现是"工具存在但永远说模块未
-启用"——而模块其实好好挂着。
+两条纪律：
 
-回执用**模块导出的具名类型**（`check::CheckReceipt`），宿主读的是同一个类型：字段改名会
-两侧一起编译失败，而不是让工具静默报告「0 个错误」。
+- **工具名与命令名共用常量**。两处写死字面量，一旦漂移的表现是"工具存在但永远说模块未
+  启用"，而模块其实好好挂着。
+- **注册时一起 `set_package`**。漏了的话，关掉 prodoc 这两个工具仍留在模型可见面里，每次
+  只回一句"模块未启用"，把模型引向一个不存在的开关。
 
-注册在组合根 `source/modules/core/src/main.rs`，紧跟 `t.set_package(…, MODULE_ID)`：包的
-归属必须一起打，否则关掉 prodoc 时这两个工具还留在模型可见面里——它们每次只会告诉模型
-"模块未启用"，把模型引向一个不存在的开关。
+回执用模块导出的具名类型（`check::CheckReceipt`），字段改名会让两侧一起编译失败，而不是
+让工具静默报告「0 个错误」。注册点在 `source/modules/core/src/main.rs`。
 
 ## 面板扩展
 

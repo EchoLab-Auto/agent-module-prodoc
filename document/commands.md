@@ -21,7 +21,7 @@ link: ["events | 事件协议", "config | 配置与沙箱"]
 | `SaveProDocFile` | `root`, `path`, `content`, `base`?, `request_id` | `{ok}` | `prodoc.saved` |
 | `DeleteProDocFile` | `root`, `path`, `base`?, `request_id` | `{ok}` | `prodoc.deleted` |
 | `ProDocCheck` | `root` | 完整 [检查报告](./check.md) | `prodoc.report` |
-| `ProDocDocs` | `root`, `op`(`list`/`link`), `path`?, `query`?, `label`? | 清单或[定位链接](./links.md)回执（详见该篇） | 无（回执自带全部内容） |
+| `ProDocDocs` | `root`, `op`(`list`/`link`), `path`?, `query`?, `label`? | 清单 / [定位链接](./links.md) | — |
 
 `team_id` 可选，原样带回事件载荷——面板能同时连多个 Core，靠它过滤。
 
@@ -31,14 +31,8 @@ link: ["events | 事件协议", "config | 配置与沙箱"]
 **体量**的输出（快照、文件原文、检查报告）一律走模块事件；回执只留几项统计，方便日志与
 工具代理读。
 
-两个例外：
-
-- `ProDocCheck` 的回执带**完整报告**（`CheckReceipt`）。面板不看回执，而工具代理（宿主的
-  `prodoc_check`）拿到的正是回执——它要能逐条念给模型听。两条出口共用同一份数据，不额外
-  存状态。
-- `ProDocDocs` 的回执带**清单 / 链接本身**。它没有面板侧的消费方（面板不调它），唯一调用
-  方就是工具代理；往事件通道发一份没人读的东西只会让面板的事件缓冲多一条噪音（那个缓冲
-  只有 200 条，是所有模块共用的）。
+两个例外是给**工具代理**的：`ProDocCheck` 带回完整报告，`ProDocDocs` 带回清单 / 链接。
+它们没有面板侧消费方，走事件只是给所有模块共用的 200 条环形缓冲添噪音。
 
 ## 三条命令的读取语义
 
