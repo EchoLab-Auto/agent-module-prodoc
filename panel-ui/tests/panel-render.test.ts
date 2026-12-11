@@ -77,6 +77,19 @@ describe('层级下拉（自绘，替代原生 select）', () => {
     wrapper.unmount();
   });
 
+  it('头部结构：标题与摘要同一排，路径单独一行', () => {
+    // 摘要挂在两行块的右边会垂直居中，飘在标题与路径之间——看着像没归位。
+    const wrapper = mountPanel();
+    const line = wrapper.find('.prodoc-root-line');
+    expect(line.exists()).toBe(true);
+    expect(line.find('.prodoc-root').exists()).toBe(true);
+    expect(line.find('.prodoc-summary').exists()).toBe(true);
+    // 路径不属于那一排。
+    const hint = wrapper.find('.prodoc-root-hint');
+    if (hint.exists()) expect(line.find('.prodoc-root-hint').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('点一下展开列表，含「全部」与四个固定档位', async () => {
     const wrapper = mountPanel();
     expect(wrapper.find('.prodoc-depth-menu').exists()).toBe(false);

@@ -311,12 +311,16 @@ watch(
         <div class="prodoc-bar-main">
           <PanelIcon name="file-text" size="md" />
           <span class="prodoc-root-wrap" :title="currentRoot?.hint || prodoc.root">
-            <strong class="prodoc-root">{{ currentRoot?.label ?? prodoc.root }}</strong>
+            <!-- 标题与摘要同一排：摘要挂在两行块的右边会垂直居中，飘在第一行和
+                 路径之间，看起来像没归位。 -->
+            <span class="prodoc-root-line">
+              <strong class="prodoc-root">{{ currentRoot?.label ?? prodoc.root }}</strong>
+              <span class="prodoc-summary">{{ summary }}</span>
+            </span>
             <span v-if="currentRoot?.hint && currentRoot.hint !== currentRoot.label" class="prodoc-root-hint">
               {{ currentRoot.hint }}
             </span>
           </span>
-          <span class="prodoc-summary">{{ summary }}</span>
         </div>
         <div class="prodoc-bar-actions">
           <!-- 层级：**自己画的下拉**，不用原生 <select>。
@@ -539,7 +543,7 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--nm-spacing-12);
   flex-wrap: wrap;
 }
 
@@ -553,16 +557,29 @@ watch(
 .prodoc-root-wrap {
   display: flex;
   flex-direction: column;
+  gap: 1px;
   min-width: 0;
   line-height: 1.35;
 }
 
+.prodoc-root-line {
+  display: flex;
+  align-items: center;
+  gap: var(--nm-spacing-sm);
+  min-width: 0;
+}
+
+/* 层级：文档群名是这一屏的**身份**，该比下面的品牌更响。
+   （品牌在渲染器头部，已被压到 13px 次级色——上一版它 17px 粗体，压在
+   13px 的文档群名上面，读起来像"ProDoc"才是标题。） */
 .prodoc-root {
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--nm-text-primary);
 }
 
 .prodoc-root-hint {
-  font-family: var(--echo-font-mono, monospace);
+  font-family: var(--nm-font-mono, monospace);
   font-size: 11px;
   opacity: 0.58;
   overflow: hidden;
@@ -571,16 +588,26 @@ watch(
   max-width: 52ch;
 }
 
+/* 摘要做成静默的小徽标：它是有用的量（几篇 / 多大），但不该与文档群名抢行。 */
 .prodoc-summary {
-  font-size: 12px;
-  opacity: 0.68;
+  flex: 0 0 auto;
+  padding: 0 var(--nm-spacing-6);
+  height: 20px;
+  line-height: 20px;
+  border-radius: var(--nm-border-radius-full);
+  background: color-mix(in srgb, var(--nm-text-secondary) 10%, transparent);
+  color: var(--nm-text-secondary);
+  font-size: var(--nm-font-sm);
   white-space: nowrap;
 }
 
 .prodoc-bar-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--nm-spacing-sm);
+  /* 换行时右对齐：否则动作组掉到下一行会从左沿开始，与上面的标题形成
+     一条参差的错位（窄屏常见）。 */
+  margin-left: auto;
 }
 
 /* 层级下拉：与胶囊按钮同高；弹出层显式给定前景/背景色 ——
@@ -785,8 +812,13 @@ watch(
 .prodoc-canvas {
   flex: 1;
   min-height: 0;
-  /* ProDoc 的画布要明确的可用高度，否则 auto 布局会塌成 0 */
+  /* 画布要明确的可用高度，否则 auto 布局会塌成 0。 */
   position: relative;
+  /* **全出血**：抵消 `.prodoc-panel` 的 12px 内距。
+     为什么值得这么做——画布区域白得 24px 宽；更实际的是对齐：渲染器头部
+     自己有 12px 内距，若画布再被父级缩进 12px，两条工具栏的左沿就差 12px
+     （上一版实测就是这样，"source/document" 与 "ProDoc" 没对齐）。 */
+  margin: 0 calc(-1 * var(--nm-spacing-12)) calc(-1 * var(--nm-spacing-12));
 }
 
 .prodoc-picker {

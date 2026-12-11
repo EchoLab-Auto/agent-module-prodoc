@@ -308,3 +308,36 @@ describe('补丁 2026-12-icons（emoji 换成 ui-frame 图标）', () => {
     }
   });
 });
+
+describe('补丁 2026-12-ui-layout（画布高度与两条工具栏的对齐）', () => {
+  it('画布按容器高，不按视口高（100vh 会让底部被裁）', () => {
+    expect(css).toContain(
+      '.pd-graph-viewer{background:var(--nm-bg-color,#e0e0e0);flex-direction:column;width:100%;height:100%',
+    );
+    expect(css, '100vh 在面板里会把画布撑出容器').not.toMatch(/\.pd-graph-viewer\{[^}]*height:100vh/);
+  });
+
+  it('头部内距收到 8px/4px（配合面板侧全出血，两条横线左沿才对齐）', () => {
+    expect(css).toMatch(/\.pd-graph-header\{[^}]*padding:var\(--nm-spacing-sm,8px\) var\(--nm-spacing-xs,4px\)/);
+  });
+
+  it('品牌降为次级：13px / 次级色（不该比文档群名更响）', () => {
+    const rule = css.match(/\.pd-graph-brand\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('font-size:13px');
+    expect(rule).toContain('var(--nm-text-secondary');
+    expect(rule, '品牌不该再用主色 + 粗体压过标题').not.toContain('font-weight:700');
+  });
+
+  it('动作组可换行且右对齐（窄屏不撑破）', () => {
+    const rule = css.match(/\.pd-graph-actions\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('flex-wrap:wrap');
+    expect(rule).toContain('justify-content:flex-end');
+  });
+
+  it('按钮与面板一致：胶囊 + 32px 高 + 柔阴影', () => {
+    const rule = css.match(/\.pd-back-btn\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('height:32px');
+    expect(rule).toContain('var(--nm-border-radius-full');
+    expect(rule, '原来是 4px/8px 的硬阴影，与面板的玻璃质感不搭').toContain('2px 2px 5px');
+  });
+});
