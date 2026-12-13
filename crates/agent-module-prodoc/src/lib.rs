@@ -32,9 +32,15 @@
 
 pub mod bundle;
 pub mod check;
+// 命令行与配置加载（`--mcp` 形态的启动参数；能力本体在 `commands`）。
+pub mod cli;
 pub mod commands;
 pub mod links;
+// MCP server 形态：同一份业务逻辑，说的是 MCP 而不是宿主帧协议。
+pub mod mcp_server;
 pub mod paths;
+// 两个对外工具的参数声明——MCP 的 `inputSchema` 与命令侧校验的**同一份**来源。
+pub mod tool_schema;
 pub mod write;
 
 use std::sync::{Arc, RwLock};

@@ -17,7 +17,14 @@ echo-module = { git = "https://github.com/EchoLab-Auto/echo-fabric-arch", tag = 
 # 与 Core 同一 main，避免两份 trait 类型。
 echo-defs = { git = "https://github.com/EchoLab-Auto/EchoAgentCore", branch = "main" }
 
+# MCP 官方 Rust SDK（server 形态）。与其它模块仓同一版本——各钉一个版本会让
+# 宿主里同时出现两份 rmcp 类型，跟"两份 Module trait"同类问题。
+rmcp = { version = "3.13.0", features = ["server", "transport-io"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["rt", "sync", "macros", "time"] }
+# `--config`:TOML（与 modules.toml 同格式）。`rt-multi-thread` 给 `#[tokio::main]`。
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "macros", "time"] }
+toml = "0.8"
 tracing = "0.1"
+# 独立产物入口的日志初始化（stdout 是协议帧独占通道，日志必须走 stderr）。
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

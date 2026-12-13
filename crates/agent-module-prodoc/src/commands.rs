@@ -153,8 +153,15 @@ async fn pro_check(
     team_id: Option<String>,
     payload: &Value,
 ) -> Result<Value, String> {
+    // 参数校验走工具的**同一份声明**（`tool_schema::CHECK`）：MCP 的
+    // `inputSchema` 与这里的校验出自同一张 `params` 表，两边不会各说一套。
+    crate::tool_schema::CHECK.validate(payload)?;
     let config = state.config();
-    let raw = required(payload, "root", "ProDocCheck")?;
+    // 取值也走同一份声明：字段名在本模块只有 `tool_schema` 里那一处。
+    // （`validate` 已保证它存在且是字符串，`ok_or_else` 只是防以后改坏。）
+    let raw = crate::tool_schema::CHECK
+        .string(payload, "root")
+        .ok_or_else(|| format!("{CHECK_COMMAND} 缺少 root"))?;
     let root = PathBuf::from(raw);
     if let Err(message) = check_allowed(&config.roots, &root) {
         state.emit_error(team_id.as_deref(), raw, &message);
@@ -211,14 +218,18 @@ async fn pro_docs(
     team_id: Option<String>,
     payload: &Value,
 ) -> Result<Value, String> {
+    // 同 `pro_check`：声明与校验共用 `tool_schema::DOCS`。校验前置还有一个
+    // 实际好处——`op` 写错不必先扫一遍磁盘再报错。
+    crate::tool_schema::DOCS.validate(payload)?;
     let config = state.config();
-    let op = payload
-        .get("op")
-        .and_then(|value| value.as_str())
+    let op = crate::tool_schema::DOCS
+        .string(payload, "op")
         .map(str::trim)
         .filter(|op| !op.is_empty())
         .unwrap_or("list");
-    let raw = required(payload, "root", DOCS_COMMAND)?;
+    let raw = crate::tool_schema::DOCS
+        .string(payload, "root")
+        .ok_or_else(|| format!("{DOCS_COMMAND} 缺少 root"))?;
     let root = PathBuf::from(raw);
     if let Err(message) = check_allowed(&config.roots, &root) {
         state.emit_error(team_id.as_deref(), raw, &message);
@@ -286,7 +297,9 @@ async fn pro_docs(
             }))
         }
         "link" => {
-            let requested = required(payload, "path", DOCS_COMMAND)?;
+            let requested = crate::tool_schema::DOCS
+                .string(payload, "path")
+                .ok_or_else(|| format!("{DOCS_COMMAND} 缺少 path"))?;
             let path = crate::links::normalize_path(requested);
             // 校验存在性：**这是本命令存在的理由**（模型自己拼的话，这条判断
             // 在浏览器里做，而那时用户已经点了）。
@@ -328,7 +341,7 @@ async fn pro_docs(
 /// 上限是给**模型**的，不是给面板的：几百行清单会把一次回答的上下文吃光，而
 /// 需要全集时按 `query` 缩小范围更省。截断必须显式说明（`truncated`），否则
 /// 模型会以为"文档群只有这么多篇"。
-const LIST_LIMIT: usize = 80;
+pub const LIST_LIMIT: usize = 80;
 
 /// 找不到目标时给几条相近的路径（末段同名 / 包含关系）。
 ///
@@ -713,6 +726,15 @@ fn allowed_roots(config: &crate::Config) -> Vec<PathBuf> {
         .filter(|home| home.is_dir())
         .into_iter()
         .collect()
+}
+
+/// 生效的沙箱根（`check_allowed` 用的就是这一份）。
+///
+/// 对外只读出口：MCP 形态要把"到底允许哪些目录"告诉用户（启动日志与
+/// `get_info`），而那必须是**校验时真正用的那一份**——另算一份就会出现
+/// "日志说 A、实际按 B 校验"的分叉。
+pub fn effective_roots(config: &crate::Config) -> Vec<PathBuf> {
+    allowed_roots(config)
 }
 
 /// `path` 是否落在某个允许根内（含根本身）。

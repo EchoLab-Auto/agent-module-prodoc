@@ -11,7 +11,24 @@ description = "ProDoc 文档群模块：把一棵 Markdown 目录读成文档图
 echo-module = { workspace = true }
 echo-defs = { workspace = true }
 
+# MCP server 形态（`mcp_server.rs`）：同一份文档图能力，说的是 MCP。
+# 只用 server + stdio 传输，不拉 client（那是另一个方向，本模块不需要）。
+rmcp = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# `--config <path>` 读 modules.toml 同格式的 TOML。
+toml = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
+# 独立产物入口的日志初始化（stdout 是协议帧独占通道，日志必须走 stderr）。
+tracing-subscriber = { workspace = true }
+
+# 独立产物：`agent-module-prodoc --mcp`（MCP server 形态）。
+[[bin]]
+name = "agent-module-prodoc"
+path = "src/main.rs"
+
+[dev-dependencies]
+# 真实连通验证（`tests/mcp_stdio.rs`）：用真的 MCP 客户端拉起真的子进程。
+# 只给测试加 client + child-process 特性，发布产物里没有客户端代码。
+rmcp = { workspace = true, features = ["client", "transport-child-process"] }
