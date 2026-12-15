@@ -63,6 +63,39 @@ beforeEach(() => {
   openDocument();
 });
 
+describe('扫描提示', () => {
+  it('扫描完整时不占画布空间', () => {
+    const panel = mountPanel();
+    expect(panel.find('.prodoc-skipped').exists()).toBe(false);
+    panel.unmount();
+  });
+
+  it('停止原因优先，分批显示，能搜索未显示的路径与原因', async () => {
+    const entry = prodoc.entries[bundleKeyOf({ team_id: null, core: null, root: '/docs' })];
+    entry.skipped = Array.from({ length: 60 }, (_, i) => ({ path: `Doc${i}.md`, reason: '读取失败' }));
+    entry.skipped.push({ path: 'end.md', reason: '篇数上限' });
+    entry.truncated = true;
+    const panel = mountPanel();
+    const box = panel.get('.prodoc-skipped');
+    await box.get('summary').trigger('click');
+    expect(box.get('summary').text()).toContain('未载入总数未知');
+    expect(box.get('code').text()).toBe('end.md');
+    expect(box.findAll('code')).toHaveLength(50);
+    await box.get('button').trigger('click');
+    expect(box.findAll('code')).toHaveLength(61);
+    const input = box.get('input');
+    await input.setValue(' DOC59 ');
+    expect(box.get('code').text()).toBe('Doc59.md');
+    await input.setValue('上限');
+    expect(box.findAll('code')).toHaveLength(1);
+    await input.setValue('不存在');
+    expect(box.text()).toContain('没有匹配记录');
+    await input.trigger('keydown', { key: 'Escape' });
+    expect(box.findAll('code')).toHaveLength(50);
+    expect(entry.skipped[0].path).toBe('Doc0.md');
+    panel.unmount();
+  });
+});
 describe('层级下拉（自绘，替代原生 select）', () => {
   it('触发器渲染出「层级」+ 当前档位 + 箭头', () => {
     const wrapper = mountPanel();

@@ -75,6 +75,38 @@ afterEach(() => {
 });
 
 describe('渲染器冒烟（vendored dist 真挂载）', () => {
+  it('整批拖动只产生一次撤销', async () => {
+    const host = mountViewer();
+    const boxes = () => Array.from(host.querySelectorAll<HTMLElement>('.pd-doc-box'), el => parseFloat(el.style.left));
+    const initial = boxes();
+    Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes('编辑图'))!.click();
+    await Promise.resolve();
+    host.querySelector<HTMLButtonElement>('.marks .tools button')!.click();
+    await Promise.resolve();
+    const drag = async (x:number, y:number, endX:number, endY:number) => {
+      host.querySelector('.marks .surface')!.dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:x,clientY:y,pointerId:1}));
+      host.querySelector('.marks')!.dispatchEvent(new PointerEvent('pointerup',{clientX:endX,clientY:endY,pointerId:1}));
+      await Promise.resolve();
+    };
+    await drag(-5000,-5000,5000,5000);
+    const y = parseFloat(host.querySelector<HTMLElement>('.pd-doc-box')!.style.top)+5;
+    await drag(initial[0]+5,y,initial[0]+25,y);
+    expect(boxes()).toEqual(initial.map(x=>x+20));
+    host.querySelector<HTMLButtonElement>('[aria-label="撤销"]')!.click();
+    await Promise.resolve();
+    expect(boxes()).toEqual(initial);
+  });
+  it('小地图默认收起，展开后显示全部节点', async () => {
+    const host = mountViewer();
+    const toggle = host.querySelector<HTMLButtonElement>('.pd-map button')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
+    await Promise.resolve();
+    expect(host.querySelectorAll('.pd-map rect')).toHaveLength(3);
+    toggle.click();
+    await Promise.resolve();
+    expect(host.querySelector('.pd-map svg')).toBeNull();
+  });
   it('画布渲染出全部框', () => {
     const host = mountViewer();
     expect(host.querySelectorAll('.pd-doc-box').length).toBe(3);

@@ -21,6 +21,21 @@ const css = readFileSync(
   'utf8',
 );
 
+describe('连线动效', () => {
+  it('拖动、绘制、目标和手柄都定义了关键帧', () => {
+    for (const name of ['relation-march', 'relation-draw', 'link-target-pulse', 'link-handle-pop']) {
+      expect(css).toContain(`@keyframes pd-${name}{`);
+    }
+  });
+
+  it('仅在减少动态效果时禁用动画，并直接显示新连线', () => {
+    const [normal, reduced] = css.split('@media (prefers-reduced-motion: reduce)');
+    expect(normal).not.toContain('animation:none');
+    expect(reduced).toContain('animation:none');
+    expect(reduced).toContain('.pd-relation--new path:not(.pd-relation-hit){stroke-dashoffset:0;stroke-dasharray:none}');
+    expect(reduced).toContain('.pd-doc-box--focus');
+  });
+});
 describe('补丁台账本身（README ↔ .patch 一一对应）', () => {
   // 这条规则是这一轮补上的：`box-title-scale` 改完只更新了 README 却没留 .patch
   // 文件，而 `group-loose` 的 .patch 在功能删除后还留着——两个方向都错，且没有

@@ -70,11 +70,30 @@ pub struct Stats {
     pub truncated: bool,
 }
 
+impl Bundle {
+    /// 截断时最后一条记录才是停止原因；未遍历的文件数未知。
+    pub(crate) fn incomplete_reason(&self) -> Option<String> {
+        let (status, entry) = if self.stats.truncated {
+            ("扫描提前停止", self.skipped.last()?)
+        } else {
+            ("扫描不完整", self.skipped.first()?)
+        };
+        Some(format!(
+            "{status}（{} 条跳过记录）：{}：{}",
+            self.skipped.len(),
+            entry.path,
+            entry.reason
+        ))
+    }
+}
+
 /// 扫描失败的原因（调用方据此决定是回错误条还是空画布）。
 #[derive(Debug, Clone, PartialEq)]
 pub enum ScanError {
     /// 根目录不存在 / 不是目录 / 无权限。
     RootUnavailable(String),
+    /// 有跳过记录，但没有一篇可用文档。
+    Unreadable(String),
     /// 一篇 `.md` 都没找到——**这是错误**，不是"空文档群"。
     ///
     /// 与 CLI 一致（`server.ts:311`）：空画布会让人以为渲染坏了，
@@ -85,7 +104,7 @@ pub enum ScanError {
 impl std::fmt::Display for ScanError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::RootUnavailable(message) => write!(f, "{message}"),
+            Self::RootUnavailable(message) | Self::Unreadable(message) => write!(f, "{message}"),
             Self::Empty => write!(f, "目录下没有任何 .md 文件"),
         }
     }
@@ -118,7 +137,18 @@ pub fn scan(root: &Path, config: &Config) -> Result<Bundle, ScanError> {
     let mut queue: Vec<(PathBuf, String)> = vec![(root_real.clone(), String::new())];
     while let Some((dir, prefix)) = queue.pop() {
         // realpath 去重：符号链接成环时不会无限展开（CLI 同款做法）。
+        let dir_label = || {
+            if prefix.is_empty() {
+                ".".to_owned()
+            } else {
+                prefix.clone()
+            }
+        };
         let Ok(dir_real) = std::fs::canonicalize(&dir) else {
+            bundle.skipped.push(Skipped {
+                path: dir_label(),
+                reason: "目录路径解析失败".into(),
+            });
             continue;
         };
         if !visited.insert(dir_real.clone()) {
@@ -126,18 +156,25 @@ pub fn scan(root: &Path, config: &Config) -> Result<Bundle, ScanError> {
         }
         let Ok(entries) = std::fs::read_dir(&dir_real) else {
             bundle.skipped.push(Skipped {
-                path: if prefix.is_empty() {
-                    ".".into()
-                } else {
-                    prefix.clone()
-                },
+                path: dir_label(),
                 reason: "目录不可读".into(),
             });
             continue;
         };
         // 按名字排序：`read_dir` 顺序随文件系统变化，排序后事件载荷稳定，
         // 面板不必因为"顺序变了"重绘。
-        let mut entries: Vec<_> = entries.flatten().collect();
+        let mut entries: Vec<_> = entries
+            .filter_map(|entry| match entry {
+                Ok(entry) => Some(entry),
+                Err(error) => {
+                    bundle.skipped.push(Skipped {
+                        path: dir_label(),
+                        reason: format!("目录条目读取失败（{error}）"),
+                    });
+                    None
+                }
+            })
+            .collect();
         entries.sort_by_key(|entry| entry.file_name());
 
         for entry in entries {
@@ -155,8 +192,7 @@ pub fn scan(root: &Path, config: &Config) -> Result<Bundle, ScanError> {
                 });
                 continue;
             };
-            // `metadata()` 跟随符号链接；指向目录的软链会被当作目录入队，
-            // 由 realpath 去重兜住环。
+            // DirEntry::metadata 不跟随符号链接，只收实际目录和普通文件。
             if metadata.is_dir() {
                 if SKIP_DIRS.contains(&name.as_str()) || name == SKIP_TARGET {
                     continue;
@@ -219,8 +255,12 @@ pub fn scan(root: &Path, config: &Config) -> Result<Bundle, ScanError> {
         }
     }
 
+    bundle.stats.truncated = truncated;
     if bundle.files.is_empty() {
-        return Err(ScanError::Empty);
+        return Err(match bundle.incomplete_reason() {
+            Some(reason) => ScanError::Unreadable(format!("{}：{reason}", bundle.root)),
+            None => ScanError::Empty,
+        });
     }
     // 标记判定放在扫描末尾，对内存里已有的原文做一遍参数区解析：文件内容
     // 已经读进来了，再省这一步也不会少一次 IO，只是把"是否有标记"推迟到

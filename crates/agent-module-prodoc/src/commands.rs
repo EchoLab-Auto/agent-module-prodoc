@@ -135,7 +135,7 @@ async fn request_bundle(
         }
         Err(error) => {
             let message = match &error {
-                ScanError::RootUnavailable(text) => text.clone(),
+                ScanError::RootUnavailable(text) | ScanError::Unreadable(text) => text.clone(),
                 ScanError::Empty => format!("{}里没有任何 .md 文件", raw),
             };
             state.emit_error(team_id.as_deref(), raw, &message);
@@ -174,7 +174,20 @@ async fn pro_check(
         // 与 `request_bundle` 同口径：**这个目录自己**有没有声明，不是整棵树
         let declared = bundle::dir_has_marker(&scan_root);
         let bundle = bundle::scan(&scan_root, &scan_config)?;
-        Ok::<_, ScanError>((declared, check::check(&bundle.files)))
+        let mut report = check::check(&bundle.files);
+        if let Some(reason) = bundle.incomplete_reason() {
+            report.issues.insert(
+                0,
+                check::Issue {
+                    level: check::Level::Error,
+                    rule: "incomplete-scan",
+                    message: format!("{reason}。仅检查了已读文档，断链和孤立判断可能不准确。"),
+                    file: None,
+                },
+            );
+            report.stats.errors += 1;
+        }
+        Ok::<_, ScanError>((declared, report))
     })
     .await
     .map_err(|error| format!("检查任务失败: {error}"))?;
@@ -183,7 +196,7 @@ async fn pro_check(
         Ok(value) => value,
         Err(error) => {
             let message = match &error {
-                ScanError::RootUnavailable(text) => text.clone(),
+                ScanError::RootUnavailable(text) | ScanError::Unreadable(text) => text.clone(),
                 ScanError::Empty => format!("{raw}里没有任何 .md 文件"),
             };
             state.emit_error(team_id.as_deref(), raw, &message);
@@ -252,7 +265,7 @@ async fn pro_docs(
         Ok(bundle) => bundle,
         Err(error) => {
             let message = match &error {
-                ScanError::RootUnavailable(text) => text.clone(),
+                ScanError::RootUnavailable(text) | ScanError::Unreadable(text) => text.clone(),
                 ScanError::Empty => format!("{raw}里没有任何 .md 文件"),
             };
             state.emit_error(team_id.as_deref(), raw, &message);
@@ -307,10 +320,7 @@ async fn pro_docs(
                 let near = nearest_paths(&bundle.files, &path);
                 return Err(match near.is_empty() {
                     true => format!("{path} 不在文档群 {root} 里"),
-                    false => format!(
-                        "{path} 不在文档群 {root} 里；相近的有：{}",
-                        near.join("、")
-                    ),
+                    false => format!("{path} 不在文档群 {root} 里；相近的有：{}", near.join("、")),
                 });
             };
             let title = payload
@@ -347,10 +357,7 @@ pub const LIST_LIMIT: usize = 80;
 ///
 /// 模型写错路径的常见形态是"少写了目录前缀"或"记错了文件名"，报一句"不存在"
 /// 它得再扫一遍清单；给出候选能一次纠正。
-fn nearest_paths(
-    files: &std::collections::BTreeMap<String, String>,
-    want: &str,
-) -> Vec<String> {
+fn nearest_paths(files: &std::collections::BTreeMap<String, String>, want: &str) -> Vec<String> {
     let want_name = want.rsplit('/').next().unwrap_or(want).to_lowercase();
     let mut hits: Vec<String> = files
         .keys()
@@ -626,7 +633,9 @@ fn walk_for_marker(
         .filter(|entry| entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false))
         .filter(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
-            !name.starts_with('.') && !crate::bundle::SKIP_DIRS.contains(&name.as_str()) && name != "target"
+            !name.starts_with('.')
+                && !crate::bundle::SKIP_DIRS.contains(&name.as_str())
+                && name != "target"
         })
         .map(|entry| entry.path())
         .collect();
@@ -1301,11 +1310,8 @@ mod tests {
     async fn discover_respects_depth_limit() {
         let dir = bare_temp_dir("discover-depth");
         std::fs::create_dir_all(dir.join("a/b/c/deep")).expect("mkdir");
-        std::fs::write(
-            dir.join("a/b/c/deep/x.md"),
-            "---\nprodoc: true\n---\n# X\n",
-        )
-        .expect("write");
+        std::fs::write(dir.join("a/b/c/deep/x.md"), "---\nprodoc: true\n---\n# X\n")
+            .expect("write");
         let shallow = ModuleState::new(Config {
             roots: vec![dir.to_string_lossy().into_owned()],
             discover_depth: 1,
@@ -1426,6 +1432,39 @@ mod tests {
         assert_eq!(reports[0]["stats"]["documents"], 1);
         assert_eq!(reports[0]["issues"][0]["rule"], "broken-link");
         assert_eq!(reports[0]["ok"], false);
+    }
+
+    #[tokio::test]
+    async fn incomplete_scan_never_passes_check() {
+        let root = temp_dir("partial").join("only");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("a.md"), "---\nprodoc: true\nid: a\n---\n# A").unwrap();
+        std::fs::write(root.join("b.md"), [0xff]).unwrap();
+        for (max_files, reason) in [(1, "篇数上限"), (2, "读取失败")] {
+            let state = ModuleState::new(Config {
+                roots: vec![root.display().to_string()],
+                max_files,
+                ..Config::default()
+            });
+            let seen = collect_writes(&state);
+            let receipt = handle(&state, "ProDocCheck", json!({"team_id":"t", "root":root}))
+                .await
+                .unwrap()
+                .unwrap();
+            let reports = writes_of(&seen, crate::events::REPORT);
+            assert_eq!(reports[0]["issues"], receipt["issues"]);
+            assert_eq!(reports[0]["ok"], false);
+            assert_eq!(receipt["ok"], false);
+            assert_eq!(receipt["errors"], 1);
+            assert_eq!(receipt["issues"][0]["rule"], "incomplete-scan");
+            let message = receipt["issues"][0]["message"].as_str().unwrap();
+            assert!(message.contains("b.md") && message.contains(reason));
+        }
+        std::fs::remove_file(root.join("a.md")).unwrap();
+        let error = bundle::scan(&root, &Config::default())
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("b.md") && error.contains("读取失败"));
     }
 
     /// 检查越权：root 不在白名单 → 错误事件，不发报告。

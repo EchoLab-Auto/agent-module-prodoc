@@ -61,6 +61,21 @@ const roots = computed(() => prodoc.roots);
 const browseRoots = computed(() => (prodoc.browseRoots.length > 0 ? prodoc.browseRoots : prodoc.roots));
 const crumbs = computed(() => breadcrumbs(prodoc.browsePath, browseRoots.value));
 const summary = computed(() => (entry.value ? describeBundle(entry.value) : ''));
+const skipQuery = ref('');
+const skipLimit = ref(50);
+watch(() => entry.value?.skipped, () => {
+  skipQuery.value = '';
+  skipLimit.value = 50;
+});
+watch(skipQuery, () => { skipLimit.value = 50; });
+const matchingSkips = computed(() => {
+  const rows = entry.value?.skipped ?? [];
+  // 提前停止时，最后一条记录说明触发了哪项上限。优先显示，不修改原快照。
+  const ordered = entry.value?.truncated && rows.length > 1 ? [...rows.slice(-1), ...rows.slice(0, -1)] : rows;
+  const query = skipQuery.value.trim().toLowerCase();
+  return query ? ordered.filter(({ path, reason }) =>
+    path.toLowerCase().includes(query) || reason.toLowerCase().includes(query)) : ordered;
+});
 /** 当前根的显示信息（label 优先——绝对路径太长，扫读时认不出是哪个）。 */
 const currentRoot = computed(() => activeRoot(core.value));
 const report = computed(() => activeReport(props.teamId, core.value));
@@ -379,14 +394,23 @@ watch(
         <span>{{ entry.error }}</span>
       </div>
 
-      <!-- 被跳过的文件：不显示出来，用户会以为自己的 link 写错了 -->
-      <details v-if="entry.skipped.length" class="prodoc-skipped">
-        <summary>{{ entry.skipped.length }} 个文件未载入</summary>
-        <ul>
-          <li v-for="item in entry.skipped" :key="item.path">
-            <code>{{ item.path }}</code> — {{ item.reason }}
-          </li>
-        </ul>
+      <details v-if="entry.skipped.length || entry.truncated" class="prodoc-skipped">
+        <summary>
+          {{ entry.truncated ? '扫描提前停止，未载入总数未知' : '扫描不完整' }} · {{ entry.skipped.length }} 条跳过记录
+        </summary>
+        <div v-if="entry.skipped.length">
+          <input v-model="skipQuery" type="search" aria-label="筛选跳过记录"
+            placeholder="按路径或原因筛选" @keydown.esc.stop="skipQuery = ''" />
+          <span role="status">{{ matchingSkips.length ? `匹配 ${matchingSkips.length} 条` : '没有匹配记录' }}</span>
+          <ul v-if="matchingSkips.length">
+            <li v-for="(item, index) in matchingSkips.slice(0, skipLimit)" :key="index">
+              <code>{{ item.path }}</code> — {{ item.reason }}
+            </li>
+            <li v-if="matchingSkips.length > skipLimit">
+              <button type="button" @click="skipLimit += 50">显示更多（剩余 {{ matchingSkips.length - skipLimit }} 条）</button>
+            </li>
+          </ul>
+        </div>
       </details>
 
       <!-- 检查结果：有错误时默认展开，纯警告时收起（草稿是常态，不该挡画布） -->
@@ -430,7 +454,8 @@ watch(
              `index.md` 会被旧根同名文件的编辑内容覆盖——画布上出现的是上一个
              目录的文字。 -->
         <DocGraphViewer
-          :key="`${core ?? ''}|${prodoc.root ?? ''}`"
+            :key="JSON.stringify([teamId, core, prodoc.root])"
+            :canvas-scope="JSON.stringify([teamId, core, prodoc.root])"
           :files="entry.files"
           :max-depth="maxDepth"
           :save-handler="handleSave"
@@ -715,8 +740,23 @@ watch(
 
 .prodoc-skipped {
   font-size: 12px;
-  opacity: 0.85;
+  border-inline-start: 3px solid #c58b32;
+  padding: 5px 10px;
+  background: rgba(197, 139, 50, 0.08);
+  overflow-wrap: anywhere;
 }
+.prodoc-skipped summary { cursor: pointer; font-weight: 600; }
+.prodoc-skipped input {
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  padding: 4px 8px;
+  margin: 6px 8px 0 0;
+  width: min(20em, 100%);
+  box-sizing: border-box;
+}
+.prodoc-skipped li { padding-block: 3px; }
 
 .prodoc-skipped ul {
   margin: 4px 0 0;
