@@ -10,7 +10,7 @@ title: 开发与测试
 
 ```bash
 cd /path/to/agent-module-prodoc
-cargo test                              # 单元 + 集成（CLI 对照默认 ignore）
+cargo test                              # 单元 + 集成（CLI 对照默认 ignore；MCP 连通在 tests/mcp_stdio.rs）
 cargo clippy --all-targets -- -D warnings
 ```
 
@@ -33,6 +33,14 @@ CLI 的检查逻辑在 `prodoc-core/graph.ts` / `prodoc-cli/check.ts`，本仓�
 3. 有对照入口，且文件头记录实测结论
 
 改检查逻辑时**先跑一次对照**再改，比改完再猜哪条不一致便宜得多。
+
+## MCP 连通测试
+
+`tests/mcp_stdio.rs` 不在 ignore 里：`cargo test` 会跑。它用真的 MCP 客户端（`rmcp` 的
+client 端）拉起真的 `agent-module-prodoc --mcp` 子进程走 stdio，验 `tools/list`、`prodoc_check`
+调用、`--config` / `--roots` 的优先级（见 [MCP 服务形态](./mcp.md)）。为什么不能用进程内单测
+代替：帧格式（换行分隔的 JSON，不是 `Content-Length` 头）、stdout 有没有混进日志、握手本身，
+这些"自己调自己"看不见。
 
 ## 框架类型对齐
 
@@ -62,8 +70,10 @@ echo-prodoc view ./document
 模块侧的检查（与本仓文档群一致）：
 
 ```bash
-# 需要 Core 已挂载 echo-agent.prodoc，且本仓在 roots 内
+# 需要 Core 已挂载 echo-agent.prodoc，且本仓在 roots 内（工具经 MCP 接入时名字是 mcp__prodoc__prodoc_check）
 prodoc_check /root/work/agent-module-prodoc/document
+# 或直接调模块的 MCP 形态：
+agent-module-prodoc --mcp --config ~/.config/echo-agent-core/modules.toml   # 再用任意 MCP 客户端调 prodoc_check
 ```
 
 检查项的完整列表见 [文档图检查](./check.md)。写文档时最容易踩的两条：
@@ -77,5 +87,5 @@ prodoc_check /root/work/agent-module-prodoc/document
 - [ ] `cargo test` 全绿；`cargo clippy --all-targets -- -D warnings` 干净
 - [ ] 动了检查 / 扫描：跑过 `cli_parity`
 - [ ] 动了 `SKILL.md`：缓存区与 `check.rs` 的解析规则一致
-- [ ] 动了 `document/`：`prodoc_check` 无 error
+- [ ] 动了 `document/`：`mcp__prodoc__prodoc_check`（或模块 MCP 的 `prodoc_check`）无 error
 - [ ] `module.toml` 的 id / tag 没动（运行期标识与构建归属）

@@ -2,7 +2,7 @@
 prodoc: true
 id: overview
 title: ProDoc 文档群模块
-link: ["commands | 接口契约", "impl | 实现拆解", "deliver | 交付与集成", "render | 图渲染与元素", "links | 定位链接与跳转"]
+link: ["commands | 接口契约", "impl | 实现拆解", "deliver | 交付与集成", "render | 图渲染与元素", "links | 定位链接与跳转", "mcp | MCP 服务形态"]
 ---
 
 # ProDoc 文档群模块
@@ -56,8 +56,9 @@ graph LR
 | 接口契约 | [命令契约](./commands.md) | 八个命令、八条事件、配置与沙箱 |
 | 实现拆解 | [代码结构](./impl.md) | 扫描、写盘、检查三个纯逻辑单元 |
 | 交付与集成 | [交付形态](./deliver.md) | 面板 bundle、技能、宿主接线、开发测试 |
-| 图渲染 | [图渲染规则与可用元素](./render.md) | 图上两种元素（框/连线）与绘制规则 |
+| 图渲染 | [图渲染规则与可用元素](./render.md) | 图上的元素（框 / 连线 / 便签 / 分组框 / 小地图）与绘制规则 |
 | 会话交互 | [定位链接与跳转](./links.md) | 聊天里点一下就定位到画布某个框：三段链路与失败处理 |
+| 服务形态 | [MCP 服务形态](./mcp.md) | `agent-module-prodoc --mcp`：同一份能力说 MCP，任意客户端可连 |
 
 ## 与 ProDoc CLI 的刻意差异
 

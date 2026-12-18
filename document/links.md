@@ -13,7 +13,7 @@ title: 定位链接与跳转
 ## 全链路
 
 ```text
-prodoc_docs(op=link)          ← 模块：拼 href + 校验那篇存在
+prodoc_docs(op=link)  ← 模块：拼 href + 校验那篇存在（模型侧工具名 mcp__prodoc__prodoc_docs）
    │ 回执是一条 Markdown 链接
    ▼
 模型原样放进回复正文
@@ -48,7 +48,7 @@ DocGraphViewer（补丁）→ panBy 居中 + 高亮
 两个约束的交集只有一种写法。**带不带根只看编码后首段是不是 `%2F`**（绝对路径必以 `/`
 起始）——不按层数判，`/d/a.md` 这种浅根会被误判成无根。
 
-## 生成：`ProDocDocs` 命令 / `prodoc_docs` 工具
+## 生成：`ProDocDocs` 命令 / `mcp__prodoc__prodoc_docs` 工具
 
 | op | 回执 |
 |---|---|

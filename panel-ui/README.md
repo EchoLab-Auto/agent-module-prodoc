@@ -107,7 +107,7 @@ Panel 侧为此加了通用扩展点 `PanelMainView`（见 `Extensions/registry`
 警告 / 提示分组展示。有**错误级**问题才自动展开——纯警告是草稿的常态，不该挡
 住画布。
 
-同一份检查也暴露成宿主工具 `prodoc_check`，模型可以直接调用。
+同一份检查也暴露成工具（经 `echo-agent.mcp` 接入：`mcp__prodoc__prodoc_check`），模型可以直接调用。
 
 ## 已知缺口：冲突面板的磁盘对照
 

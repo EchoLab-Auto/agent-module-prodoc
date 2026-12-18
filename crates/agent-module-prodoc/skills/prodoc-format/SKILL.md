@@ -378,10 +378,10 @@ graph LR
 ## 十、在对话里指路：给用户一条能点的链接
 
 要让用户**去看某一篇文档**（"这块的设计在《模块化设计》里"）时，别只报路径——用
-`prodoc_docs` 取一条链接放进回复，用户点一下就跳到面板的「文档」视图，那篇的框居中高亮。
+`mcp__prodoc__prodoc_docs` 取一条链接放进回复，用户点一下就跳到面板的「文档」视图，那篇的框居中高亮。
 
 ```text
-prodoc_docs(op=link, root=<文档群根>, path=modules/tools.md)
+mcp__prodoc__prodoc_docs(op=link, root=<文档群根>, path=modules/tools.md)
 → 第一行就是 [工具系统](#prodoc/…)    ← 原样贴进正文
 ```
 
@@ -389,7 +389,7 @@ prodoc_docs(op=link, root=<文档群根>, path=modules/tools.md)
 
 1. **原样复制，不要自己拼**。href 的形状有硬约束（`#` 开头才过得去消息净化、`.md` 结尾才
    被拦成"文档链接"），拼错的表现是用户点了没反应，且没有任何报错。
-2. **`root` 必须是真文档群根**（与 `prodoc_check` 同一套白名单）。不知道就先 `op=list`。
+2. **`root` 必须是真文档群根**（与 `mcp__prodoc__prodoc_check` 同一套白名单）。不知道就先 `op=list`。
 3. **不确定哪一篇**就 `op=list` 加 `query` 按关键词过滤，别凭印象写 `path`——不存在的路径
    会被拒绝并给出相近候选。
 

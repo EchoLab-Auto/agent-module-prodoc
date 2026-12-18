@@ -60,7 +60,7 @@ title: 面板 UI
 
 ## 画布平移的手感
 
-当前有两处本地补丁（细节见 `vendor/patches/README.md`）：
+`2026-11-pan-feel` 补丁做两处改动（细节见 `vendor/patches/README.md`）：
 
 - **受控平移**：渲染器原本给画布传 `infinite: ""`，而 `resolveProp` 语义是
   `props ?? 配置 ?? 缺省`——空串不回落到缺省，`Boolean("")` 为 false，画布实际走原生
@@ -194,8 +194,40 @@ npm test         # vitest，配置见 panel-ui/vitest.config.ts（纯函数层�
 脚本复制到 Panel 静态目录的 `panel-extensions/echo-agent.prodoc/`。
 
 `npm test` 里有一组 `tests/vendor-patches.test.ts`：它读 `vendor/` 的产物文本、逐条断言
-三份补丁还在。升级 vendor 覆盖 dist 后这三条会直接红——否则失效方式是静默的（画布照旧能
-打开，只是行为退回上游默认）。
+每条补丁还在（并检查 `vendor/patches/` 的 `.patch` 文件与 README 一节一一对应）。升级 vendor
+覆盖 dist 后这些断言会直接红——否则失效方式是静默的（画布照旧能打开，只是行为退回上游默认）。
+
+## 画布上的标注与小地图
+
+两样**不是渲染器原生**的东西（补丁 `2026-12-canvas-marks`）：
+
+| 组件 | 做什么 | 存哪 |
+|---|---|---|
+| `components/CanvasMarks.vue` | 便签 + 分组框 + 框选多选 + 批量移动 | localStorage，键 `prodoc:marks:1:<canvasScope>` |
+| `components/CanvasMap.vue` | 右上角小地图（点节点 / 空白处移动画布） | 不存 |
+
+- **`canvasScope`**：`ProDocPanel` 传 `JSON.stringify([teamId, core, prodoc.root])`，渲染器原样
+  转给 `CanvasMarks` 当键。与事件缓存同一个三元组（见「为什么按 core+team+root 分键」）：
+  多上游 / 多根下同名的路径不能共用一份标注；
+- 只在**编辑态 + 「选择」工具**下可操作（`editing` 还要求不在保存中）；查看或不编辑时不挡画布；
+- 「分组」要求选中 ≥2 个框：得到一个围住成员的虚线框 + 可改标题；「移动」整组拖（成员缺一即
+  禁用），「解散」删掉它；拖框 / 拖组都会向渲染器发**一次** `move(paths, dx, dy)`，由
+  `moveSelection` 批量改坐标与参数区文本（位移不足 3px 不算拖拽）；
+- 标注**不写进 `.md`**：换机器 / 换浏览器就没了；localStorage 不可用时工具条显示「标注未持久
+  保存」，没有 scope 时显示「标注仅本机」；
+- `:key` 也换成同一个 `JSON.stringify([teamId, core, prodoc.root])`——渲染器内部按**相对路径**
+  存编辑缓存，换根（或换 Core）不重建实例，新根的 `index.md` 会被旧根同名文件的编辑内容覆盖。
+
+## 扫描不完整的提示
+
+`entry.skipped` 或 `entry.truncated` 非空时，画布上方出 `details.prodoc-skipped`：
+
+- 摘要：`truncated` 时「扫描提前停止，未载入总数未知 · N 条跳过记录」，否则「扫描不完整 · N 条」；
+- **停止原因优先**：截断时 `skipped` 的最后一条才是停止原因（约定见 [扫描与上限](./scan.md)），
+  组件只重排展示（把它提到最前），不改快照本身；
+- 记录多了分批：首屏 50 条 + 「显示更多」每次 +50；输入框按**路径或原因**筛选（大小写不敏感），
+  `Esc` 清空筛选；
+- 扫描完整时这个块整个不渲染，不占画布空间。
 
 ## 事件消费不能看长度
 

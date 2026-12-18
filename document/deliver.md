@@ -7,13 +7,14 @@ link: ["panel-ui | 面板 UI", "host | 宿主接线", "dev | 开发与测试"]
 
 # 交付形态
 
-本仓交付三样东西，缺一样功能就不完整。
+本仓交付四样东西，缺一样功能就不完整。
 
 | 交付物 | 位置 | 消费方 |
 |---|---|---|
 | 模块 crate | `crates/agent-module-prodoc` | Core（内置模块，`tag = "inner"`） |
 | 面板 UI bundle | `panel-ui/` | Panel（运行期 `import()`） |
 | 格式技能 | `skills/prodoc-format/SKILL.md` | 技能模块 → 提示词 |
+| MCP 独立二进制 | `agent-module-prodoc --mcp`（`src/main.rs`） | 任意 MCP 客户端（stdio，见 [MCP 服务形态](./mcp.md)） |
 
 ## 上游依赖
 
@@ -25,9 +26,12 @@ graph LR
   Registry --> Panel[Panel]
   Crate --> Evt[模块事件]
   Evt --> Panel
+  Crate --> Mcp[agent-module-prodoc --mcp]
+  Mcp --> Client[MCP 客户端]
 ```
 
-Core 只保留**通用接线**：依赖、内置模块登记、配置、工具转发壳。ProDoc 的扫描、路径沙箱、
+Core 只保留**通用接线**：依赖、内置模块登记、配置，以及 `echo-agent.mcp` 里那条拉起
+`agent-module-prodoc --mcp` 的 server（工具经 MCP 接入）。ProDoc 的扫描、路径沙箱、
 写盘、检查全在本仓。
 
 ## 模块清单是单一真值
@@ -64,12 +68,13 @@ pub const PANEL_UI_SDK_VERSION: &str = "1";
 
 注册表缺席（嵌入式部署没有宿主）是降级：文档能力仍可用，缺的只是界面入口。
 
-## 三条验收线
+## 验收线
 
 | 层 | 怎么验 |
 |---|---|
 | crate | `cargo test` / `cargo clippy --all-targets -- -D warnings` |
-| 接线 | 面板「文档」入口能看到本仓 `document/`；打开后画布有 12 个框 |
-| 格式 | `prodoc_check` 或 `echo-prodoc view ./document` 无 error 级问题 |
+| 接线 | 面板「文档」入口能看到本仓 `document/`；打开后画布有 14 个框 |
+| 格式 | `mcp__prodoc__prodoc_check`（或 `echo-prodoc view ./document`）无 error 级问题 |
+| MCP | `cargo test -p agent-module-prodoc --test mcp_stdio`（真客户端拉起 `--mcp` 子进程） |
 
 具体命令见 [开发与测试](./dev.md)。

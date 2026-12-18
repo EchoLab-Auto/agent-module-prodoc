@@ -13,6 +13,7 @@ title: 文档图检查
 
 | 规则 | 级别 | 判据 |
 |---|---|---|
+| `incomplete-scan` | error | 扫描有跳过记录（读取失败 / 超限），插在报告**首位**、`ok = false`（见下） |
 | `no-documents` | error | 目录下一篇 `.md` 都没有 |
 | `duplicate-id` | error | 两篇解析出同一 id（后者覆盖前者，按路径字典序） |
 | `broken-link` | error | `link` 引用了不存在的文档 |
@@ -27,6 +28,10 @@ title: 文档图检查
 
 排序固定为 error → warning → info，同级按文件路径，便于稳定对比。
 
+**`incomplete-scan` 是唯一不按排序走的**：它由 `ProDocCheck` 在扫描后补进 `issues[0]`（此时
+`Bundle::incomplete_reason()` 给出原因——停止原因 / 第一条跳过记录），`stats.errors` 同时 +1。
+扫描不完整时断链与孤立的判断本来就不可信，这条排在最前是为了让人先处理它、再复查图。
+
 ## 与 CLI 的关系
 
 | 检查项 | 本模块 | CLI |
@@ -34,9 +39,9 @@ title: 文档图检查
 | 断链 / 自连 / 重复 id | 有 | 有 |
 | 环（SCC） | 有 | 有 |
 | `multi-parent` | **有** | 无 |
+| `incomplete-scan` | **有** | 无（上面的扫描上限是本模块独有的，CLI 没有这个前提） |
 
-
-反过来，上面那条是本模块加的：跑 `cli_parity` 对照时**预期本模块多报**，不要当成
+后两条是本模块加的：跑 `cli_parity` 对照时**预期本模块多报**，不要当成
 不一致（`tests/cli_parity.rs` 的文件头写着这一点）。
 已知有意的差异：`broken-link` 的 `file` 字段填**声明方**（CLI 留空，它拿目标名反查不到）——
 排查时更想知道「谁写错了」。

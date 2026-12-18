@@ -154,9 +154,10 @@ PANEL_UI_EXTENSIONS="/path/to/agent-module-workspace/panel-ui:/path/to/agent-mod
    roots = ["/srv/docs"]
    ```
 
-5. 宿主侧的两个工具是**转发壳**（`agent-module-loop` 的 `agent/prodoc_tool.rs`）：
-   `prodoc_check` / `prodoc_docs` 分别按 `CHECK_COMMAND` / `DOCS_COMMAND` 分发。工具名
-   与命令名共用常量——两处写死字面量，漂移后的表现是"工具在，但永远说模块未启用"。
+5. 模型侧的两个工具**经 Core 的 `echo-agent.mcp` 客户端模块接入**：给它加一条 server
+   `name = "prodoc"`，命令是 `agent-module-prodoc --mcp --config <modules.toml>`，模型看到
+   的工具名是 `mcp__prodoc__prodoc_check` / `mcp__prodoc__prodoc_docs`。详细配置见
+   [宿主接线](document/host.md)与 [MCP 服务形态](document/mcp.md)。
 
 `prodoc_docs` 给的是"点一下就跳到文档图那个节点"的链接：用户在聊天里点，面板切到「文档」
 视图并把这个框居中。链路见[定位链接与跳转](document/links.md)。

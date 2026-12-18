@@ -1,0 +1,105 @@
+diff --git a/panel-ui/vendor/prodoc-renderer/index.js b/panel-ui/vendor/prodoc-renderer/index.js
+index 263e06c..b717d89 100644
+--- a/panel-ui/vendor/prodoc-renderer/index.js
++++ b/panel-ui/vendor/prodoc-renderer/index.js
+@@ -1,6 +1,8 @@
+-import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, isRef as l, nextTick as u, normalizeClass as d, normalizeStyle as f, onBeforeUnmount as p, onMounted as m, openBlock as h, ref as g, renderList as _, resolveDynamicComponent as ee, toDisplayString as v, unref as y, vModelText as te, watch as b, withCtx as x, withDirectives as ne, withKeys as S, withModifiers as C } from "vue";
+-import { NeumorphismBadge as re, NeumorphismCanvas as ie, NeumorphismIcon as NI, NeumorphismModal as w, NeumorphismPopover as ae, NeumorphismToastProvider as E, useTheme as D, useTouchDevice as oe } from "@echolab-auto/ui-frame";
+-import { DocFlowCanvas as se, DocViewer as O, MarkdownEditor as ce, MarkdownRenderer as le, MarkdownRenderer as ue, writeFlowNodePosition as de } from "@echolab-auto/ui-frame/doc";
++import CanvasMarks from "../../components/CanvasMarks.vue";
++import CanvasMap from "../../components/CanvasMap.vue";
++import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, nextTick as u, normalizeClass as d, normalizeStyle as f, onBeforeUnmount as p, onMounted as m, openBlock as h, ref as g, renderList as _, resolveDynamicComponent as ee, toDisplayString as v, unref as y, vModelText as te, watch as b, withCtx as x, withDirectives as ne, withKeys as S, withModifiers as C } from "vue";
++import { NeumorphismBadge as re, NeumorphismCanvas as ie, NeumorphismIcon as NI, NeumorphismModal as w, NeumorphismPopover as ae, NeumorphismToastProvider as E, useTheme as D } from "@echolab-auto/ui-frame";
++import { MarkdownEditor as ce, MarkdownRenderer as le, MarkdownRenderer as ue, writeFlowNodePosition as de } from "@echolab-auto/ui-frame/doc";
+ import "@echolab-auto/ui-frame/dist/style.css";
+ /** 补丁 2026-12-icons：按钮里"图标 + 文字"。几何来自 ui-frame 注册表，不在这里画。 */
+ const pdI = (name, text) => [s(NI, { name, size: 14 }), o(text)];
+@@ -1362,6 +1364,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 		nodeRenderers: {},
+ 		maxDepth: {},
+ 		direction: {},
++		canvasScope: String,
+ 		focusPath: {},
+ 		focusRevision: {}
+ 	},
+@@ -1904,6 +1907,31 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 				y: t.y
+ 			} : e;
+ 		})), cr = t(() => z.value.relations);
++		// 一次提交整批草稿与坐标，避免为每个节点复制整张表。
++		function moveSelection(paths, dx, dy) {
++			if (!q.value || J.value !== "select" || Tr.value || layoutSavingFlag.value) return;
++			const before = L(), positions = new Map(G.value ?? []), drafts = new Map(M.value);
++			for (const box of K.value) {
++				const path = box.docPath;
++				if (!paths.has(path) || N.value.has(path)) continue;
++				const raw = Cr(path);
++				if (raw === undefined) continue;
++				const point = { x: box.x + dx, y: box.y + dy };
++				positions.set(box.id, point);
++				const text = Ce(raw, point);
++				if (text === O.files[path]) {
++					drafts.delete(path);
++					P.delete(path);
++				} else {
++					if (!drafts.has(path)) P.set(path, O.files[path] ?? null);
++					drafts.set(path, text);
++				}
++			}
++			G.value = positions;
++			M.value = drafts;
++			layoutSavedFlag.value = false;
++			R(before);
++		}
+ 		function dr(e, t) {
+ 			let n = new Map(G.value ?? []);
+ 			n.set(e, t), G.value = n, layoutSavedFlag.value = false;
+@@ -2724,7 +2752,8 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 			O.files[e] && (U.value = e);
+ 		}
+ 		return (t, u) => (h(), i("div", gt, [a("header", _t, [
+-			u[19] ||= a("span", { class: "pd-graph-brand" }, pdI("book", "ProDoc")),
++			// 图标是组件，缓存整个节点会让后续更新的动态子节点错位。
++			a("span", { class: "pd-graph-brand" }, pdI("book", "ProDoc")),
+ 			U.value ? (h(), i("span", vt, v(Hi.value), 1)) : r("", !0),
+ 			a("div", yt, [
+ 				U.value ? r("", !0) : (h(), i(e, { key: 0 }, [
+@@ -2816,6 +2845,12 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 				})) : r("", !0)
+ 			])
+ 		]), a("div", Ot, [
++			!U.value ? s(CanvasMarks, {
++				key: O.canvasScope ?? "local", scope: O.canvasScope, boxes: K.value, view: Ze.value,
++				editing: q.value && J.value === "select" && !Tr.value && !layoutSavingFlag.value,
++				onMove: moveSelection
++			}, null, 8, ["boxes", "view", "editing"]) : r("", !0),
++			!U.value ? s(CanvasMap, { boxes: K.value, canvas: () => Yn.value }, null, 8, ["boxes"]) : r("", !0),
+ 			U.value ? (h(), i("div", {
+ 				key: 1,
+ 				class: d(["pd-doc-view", { "pd-doc-view--editing": Xi.value }])
+@@ -2987,7 +3022,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 								class: "pd-doc-box__tail",
+ 								title: `还有 ${hiddenTails(t.id)} 篇子文档未显示（调高「层级」可见）`
+ 							}, "+" + v(hiddenTails(t.id)), 9, Gt)) : r("", !0),
+-							u[23] ||= a("span", {
++							a("span", {
+ 								class: "pd-doc-box__icon",
+ 								"aria-hidden": "true"
+ 							}, [s(NI, { name: "external", size: 12 })])
+@@ -3009,7 +3044,7 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 							title: N.value.has(t.docPath) ? "撤销删除标记" : "标记删除（保存后生效）",
+ 							onClick: C((e) => zi(t), ["stop"]),
+ 							onPointerdown: u[1] ||= C(() => {}, ["stop"])
+-						}, s(NI, { name: N.value.has(t.docPath) ? "undo" : "close", size: 14 }), 43, Gt)) : r("", !0),
++						}, [s(NI, { name: N.value.has(t.docPath) ? "undo" : "close", size: 14 })], 42, ["aria-label", "title"])) : r("", !0),
+ 						q.value ? (h(), i(e, { key: 4 }, _([
+ 							"top",
+ 							"right",
+@@ -3201,5 +3236,6 @@ var gt = { class: "pd-graph-viewer" }, _t = { class: "pd-graph-header" }, vt = {
+ 	}
+ });
+ //#endregion
+-export { se as DocFlowCanvas, jn as DocGraphViewer, O as DocViewer, le as MarkdownRenderer };
++export { DocFlowCanvas, DocViewer } from "@echolab-auto/ui-frame/doc";
++export { jn as DocGraphViewer, le as MarkdownRenderer };
+ 

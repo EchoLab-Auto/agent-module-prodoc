@@ -47,24 +47,31 @@ roots = ["/root/work/agent-module-prodoc"]
 
 `roots` 的语义与沙箱细节见 [配置与沙箱](./config.md)。
 
-## 5. 工具转发壳
+## 5. 工具经 MCP 暴露
 
-宿主侧有两个工具，都是**转发壳**（`agent-module-loop` 的 `agent/prodoc_tool.rs`）：
+模型侧的两个工具**通过 Core 的 `echo-agent.mcp` 客户端模块接入**（不是 Core 内的转发壳）：
 
-| 工具 | 分发到 | 干什么 |
-|---|---|---|
-| `prodoc_check` | `commands::CHECK_COMMAND` | 检查文档图结构，回执排版后交给模型 |
-| `prodoc_docs` | `commands::DOCS_COMMAND` | 列文档清单 / 取某篇的[定位链接](./links.md) |
+```toml
+# modules.toml —— Core 的 MCP 客户端里加一条 server
+[[module.config.servers]]
+name = "prodoc"
+command = "/root/.local/libexec/echo-agent-core/modules/agent-module-prodoc/agent-module-prodoc"
+args = ["--mcp", "--config", "/root/.config/echo-agent-core/modules.toml"]
+```
 
-两条纪律：
+- **工具名**：`mcp__prodoc__prodoc_check` / `mcp__prodoc__prodoc_docs`（`mcp__<server>__<tool>`，
+  server 名就是上面 `name` 的值）；面板工具页里归在包 `mcp:prodoc` 下；
+- **`--config` 指向 Core 的 `modules.toml`**：白名单直接复用 `echo-agent.prodoc` 那段
+  `[module.config]` 的 `roots`，不用抄两遍（见 [配置与沙箱](./config.md)）；不给 `--config`
+  时也可以用 `--roots a,b` 代替；
+- **改完 server 配置**：面板「设置 → 模块 → 重载模块配置」（`ReloadModules`）即可对账，
+  不必重启 Core；新 server 的工具表在握手后进入每个人格的工具表；
+- **参数与描述**同宿主工具一份：`tool_schema::CHECK` / `DOCS`（`inputSchema` 由它生成，
+  命令侧的 `ToolSpec::validate` 也用它）；
+- **回执**仍是 `check::CheckReceipt`，排版在模块侧（`mcp_server.rs` 的 `render_*`）。
 
-- **工具名与命令名共用常量**。两处写死字面量，一旦漂移的表现是"工具存在但永远说模块未
-  启用"，而模块其实好好挂着。
-- **注册时一起 `set_package`**。漏了的话，关掉 prodoc 这两个工具仍留在模型可见面里，每次
-  只回一句"模块未启用"，把模型引向一个不存在的开关。
-
-回执用模块导出的具名类型（`check::CheckReceipt`），字段改名会让两侧一起编译失败，而不是
-让工具静默报告「0 个错误」。注册点在 `source/modules/core/src/main.rs`。
+宿主的转发壳（`agent-module-loop` 的 `agent/prodoc_tool.rs`）已删除——两个名字并存会让
+模型看到两套同义工具，选哪个都说不清。
 
 ## 面板扩展
 
@@ -81,5 +88,5 @@ PANEL_UI_EXTENSIONS="/path/to/agent-module-workspace/panel-ui:/path/to/agent-mod
 
 1. `modules.toml` 里 `enabled = true`，启动日志有 `prodoc 模块已挂载`（带 roots 数与上限）
 2. 面板「文档」入口列出预期文档群（`prodoc.roots` 事件）
-3. 打开本仓 `document/` 能看到 12 个框；`prodoc_check` 无 error
+3. 打开本仓 `document/` 能看到 14 个框；`mcp__prodoc__prodoc_check` 无 error
 4. 未声明 `prodoc: true` 的目录被拒绝，且错误文案里带字段名

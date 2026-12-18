@@ -53,14 +53,24 @@ link: ["events | 事件协议", "config | 配置与沙箱"]
 
 ## 阻塞命令在阻塞池里跑
 
-扫描、写盘、检查都是纯 CPU + 文件 IO，一个几千篇的文档群能占住命令通道几百毫秒。三条命令
-全部 `tokio::task::spawn_blocking`：文档目录可能在网络盘上，一次 `rename` 就能卡住整条命令
-通道，进而连累别的模块。
+扫描、写盘、检查都是纯 CPU + 文件 IO，一个几千篇的文档群能占住命令通道几百毫秒。五处
+`tokio::task::spawn_blocking`——三条扫描类的（`RequestProDocBundle` / `ProDocCheck` /
+`ProDocDocs`）与两条写盘类的（`SaveProDocFile` / `DeleteProDocFile`）：文档目录可能在网络盘
+上，一次 `rename` 就能卡住整条命令通道，进而连累别的模块。
+
+## 两个工具命令共用一份参数声明
+
+`ProDocCheck` 与 `ProDocDocs` 也是对外工具 `prodoc_check` / `prodoc_docs`（宿主经
+`echo-agent.mcp` 的 `prodoc` server 接入，模型看到的工具名是 `mcp__prodoc__prodoc_check` /
+`mcp__prodoc__prodoc_docs`，见 [MCP 服务形态](./mcp.md)）。它们的参数规则不手写在 `commands.rs` 里：
+`tool_schema::CHECK` / `tool_schema::DOCS` 是唯一来源，`commands::handle` 认领这两个命令时
+先跑 `ToolSpec::validate`（枚举、必填、`op=link` 时 `path` 必填），然后才进业务。
 
 ## 命令名是常量
 
-宿主侧的工具 `prodoc_check` 按 `commands::CHECK_COMMAND` 分发，模块内也用它。工具名与
-命令名共用常量，避免两处字面量漂移——漂移的表现是「工具存在但永远说模块未启用」。
+对外工具的 `prodoc_check` 按 `commands::CHECK_COMMAND` 分发，模块内也用它。工具名与
+命令名共用常量（`tool_schema` 的 `ToolSpec.command` 也取自同一处），避免两处字面量漂移——
+漂移的表现是「工具存在但永远说模块未启用」。
 
 ## 常见误用
 

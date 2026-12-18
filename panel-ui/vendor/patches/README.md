@@ -484,3 +484,56 @@ CSS 被整体覆盖时会红。
 **升级 vendor 时**：守住五条——`position:absolute` / `inset:0` / 底部 48px /
 `overscroll-behavior` / 目录的 `100cqh`。`tests/vendor-patches.test.ts` 的
 「2026-12-doc-scroll」一节五条各一断言。
+
+## `2026-12-canvas-marks.patch` — 便签、分组框、小地图与批量移动
+
+**症状**：画布上只有框和连线——想给一簇框**起个名字**（分组）、想**贴一张便签**记下待确认
+的事、想把一屏 30 个框**一起挪**，都做不到；只能一个一个拖，或者把标注塞进 `.md` 正文（那
+不是图的一部分）。大文档群也没法"先看全貌再跳过去"。
+
+**原因**：这些是**面板侧**的东西，但渲染器不提供任何挂载点：它只认文件内容（框 + `link`），
+连"编辑态当前选了哪几个框"都不对外。硬塞进文件模型也不行——便签与分组框不该写进参数区
+（那会把"给谁看的辅助标注"变成文档格式的一部分）。
+
+**补丁内容**（`vendor/prodoc-renderer/index.js`）：
+
+1. 在画布根内挂两个面板侧组件（仅文档图视图、未见单篇正文时）：
+   - `CanvasMarks`（`components/CanvasMarks.vue`）——便签、分组框、框选多选、批量拖动；
+     `editing` = 编辑态 ∧ 选择工具 ∧ 不在保存/布局保存中；
+   - `CanvasMap`（`components/CanvasMap.vue`）——右上角小地图；
+2. 新增 `canvasScope` prop：渲染器只把它原样转给 `CanvasMarks` 当 localStorage 的键
+   （`prodoc:marks:1:<scope>`），自己不用它；
+3. 新增 `moveSelection(paths, dx, dy)`：把一批框的**坐标与改写后的参数区文本一次提交**
+   （一次撤销；逐框提交会变成 N 步撤销，且每框都复制整张表）；位移判据在组件里（≥3px）；
+4. **顺手修两处渲染 bug**：`pd-graph-brand` 与「撤销/关闭」按钮原来是 `u[19] ||= / u[23] ||=`
+   的静态 VNode 缓存，里面嵌了动态子节点（图标随状态切换），缓存住就再也不更新；去掉缓存。
+
+**配套改动在面板侧**（不是补丁）：`ProDocPanel` 给 `DocGraphViewer` 传
+`:canvas-scope="JSON.stringify([teamId, core, prodoc.root])"`，`:key` 也换成同一个三元组
+（渲染器按相对路径存编辑缓存，换根不重建会串内容）。
+
+**升级 vendor 时**：守住三处——`import CanvasMarks` / `canvasScope: String` 这个 prop /
+`function moveSelection`。行为守卫在 `tests/renderer-smoke.test.ts`（「整批拖动只产生一次
+撤销」「小地图默认收起，展开后显示全部节点」）与 `tests/canvas-marks.test.ts` /
+`tests/canvas-map.test.ts`（组件级：按 scope 隔离、反向框选、拖拽偏移、点击节点居中）。
+
+## `2026-12-relation-motion.patch` — 连线动效（并尊重减少动态效果）
+
+**症状**：画一条新连线、拖着一根草线时**没有反馈**——线是突然出现的，拖拽中看不出它跟不跟手；
+可作连线目标的框与普通框长得一样；悬停时连接手柄也是硬切出来。
+
+**原因**：上游的连线路由只有"静态画完"这一种形态：没有 `--new` 态、没有草线、没有目标框
+的高亮，也没有 `prefers-reduced-motion` 的处理。
+
+**补丁内容**（`vendor/prodoc-renderer/index.css`）：
+
+| 改动 | 为什么 |
+|---|---|
+| `@keyframes pd-relation-march` + `.pd-relation-draft` | 拖拽中的草线走马灯（0.6s 线性循环） |
+| `@keyframes pd-relation-draw` + `.pd-relation--new` | 新建的连线「画出来」一次（`stroke-dashoffset` 从 600 收 0，0.6s） |
+| `@keyframes pd-link-target-pulse` + `.pd-doc-box--link-target` | 可作目标的框呼吸（1s 无限） |
+| `@keyframes pd-link-handle-pop` + 悬停/聚焦手柄 | 连接手柄弹入（0.25s），四边各错开一点（40ms 步进） |
+| `@media (prefers-reduced-motion: reduce)` | 关掉上面所有动画；新连线 `stroke-dashoffset:0;stroke-dasharray:none` 直接显示成实线 |
+
+**升级 vendor 时**：`tests/vendor-patches.test.ts` 的「连线动效」一节盯住四个关键帧名与
+reduced-motion 那两块（`@media` 前后各断言一次：正常态**不许**出现 `animation:none`）。
