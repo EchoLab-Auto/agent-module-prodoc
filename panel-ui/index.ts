@@ -252,6 +252,19 @@ export function refresh(teamId: string | null, core: string | null): void {
   if (prodoc.root) openRoot(teamId, core, prodoc.root);
 }
 
+/**
+ * 写操作之后**静默**重拉当前根的快照（不置 `loading`）。
+ *
+ * 为什么需要：`prodoc.entries[key].files` 是画布渲染用的快照，此前保存/
+ * 删除后只有画布自己的编辑缓存是新的；切走主视图再回来（宿主 `v-if` 卸载
+ * 后重挂载）就用旧快照重绘，刚保存的内容像被回滚——只能点「刷新」或 F5。
+ * 不用 `refresh()`（它会置 `loading: true`，整块画布闪一屏加载态）。
+ */
+export function refreshAfterWrite(teamId: string | null, core: string | null): void {
+  if (!prodoc.root) return;
+  sendCommand({ RequestProDocBundle: { team_id: teamId, root: prodoc.root } }, core ?? undefined);
+}
+
 /** 请求根列表。 */
 export function requestRoots(core: string | null): void {
   // `ProDocRoots` 是**无载荷变体**（Rust 里是 `ProDocRoots,` 而不是 `ProDocRoots { .. }`），
@@ -288,7 +301,15 @@ export function browse(core: string | null, path: string | null): void {
   sendCommand({ BrowseProDocDirs: { path } }, core ?? undefined);
 }
 
+/** setup 时赋值；hooks.resync 没有 context 参数，只能经它转一次。 */
+let resyncProdoc: () => void = () => {};
+
 function setup(context: PanelAppContext): void {
+  resyncProdoc = () => {
+    // 丢帧 / 手动重载：根列表与当前根的快照都重拉一份（静默，不置 loading）。
+    requestRoots(context.core.value);
+    refreshAfterWrite(context.teamId.value, context.core.value);
+  };
   // 消费模块事件。
   //
   // **不能看 `length`**：`state.moduleEvents` 是 200 条的**滚动**缓冲
@@ -394,7 +415,7 @@ function applyDirs(dirs: ProDocDirsEvent): void {
 
 registerPanelExtension(definePanelExtension({
   id: 'echo-agent.prodoc',
-  hooks: { setup, linkAction: handleLink },
+  hooks: { setup, linkAction: handleLink, resync() { resyncProdoc(); } },
   // **主区视图**，不是浮层（2026-11 用户反馈：浮层里看文档不够好用）。
   //
   // 三条理由都写进了 Panel 的 `PanelMainView` 文档：文档画布需要独占主区

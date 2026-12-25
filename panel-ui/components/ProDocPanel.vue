@@ -39,7 +39,7 @@ import NeumorphismButton from '@echolab-auto/ui-frame/components/NeumorphismButt
 import PanelIcon from '@echo-agent/panel/components/PanelIcon';
 import { DocGraphViewer } from '../vendor/prodoc-renderer/index.js';
 import '../vendor/prodoc-renderer/index.css';
-import { activeEntry, activeReport, activeRoot, browse, check, closeRoot, openRoot, prodoc, refresh, requestRoots } from '../index';
+import { activeEntry, activeReport, activeRoot, browse, check, closeRoot, openRoot, prodoc, refresh, refreshAfterWrite, requestRoots } from '../index';
 import { breadcrumbs, depthChoices, depthLabel, describeBundle, parentPath } from '../prodoc';
 import { deleteFile, saveFile } from '../write';
 import { linkIntentRevision, takeLinkIntent } from '../link-intent';
@@ -168,17 +168,23 @@ const grouped = computed(() => {
  * 这里只负责把"当前打开的根"补进目标——组件的 handler 签名只有
  * `(path, content, base)`，没有 root 概念（它以为自己在单根应用里）。
  */
-function handleSave(path: string, content: string, base?: string) {
+async function handleSave(path: string, content: string, base?: string) {
   const root = prodoc.root;
-  if (!root) return Promise.resolve({ ok: false, error: '没有打开的文档根' });
-  return saveFile({ teamId: props.teamId, core: core.value, root }, path, content, base);
+  if (!root) return { ok: false, error: '没有打开的文档根' };
+  const result = await saveFile({ teamId: props.teamId, core: core.value, root }, path, content, base);
+  // 保存成功后静默重拉快照：`entries[key].files` 是画布重挂载时的数据源，
+  // 不更新的话切走再回来会用旧快照重绘（像被回滚，只能刷新）。
+  if (result.ok) refreshAfterWrite(props.teamId, core.value);
+  return result;
 }
 
 /** 删除：同保存，不做合并（文件都删了没有可合并对象）。 */
-function handleDelete(path: string, base?: string) {
+async function handleDelete(path: string, base?: string) {
   const root = prodoc.root;
-  if (!root) return Promise.resolve({ ok: false, error: '没有打开的文档根' });
-  return deleteFile({ teamId: props.teamId, core: core.value, root }, path, base);
+  if (!root) return { ok: false, error: '没有打开的文档根' };
+  const result = await deleteFile({ teamId: props.teamId, core: core.value, root }, path, base);
+  if (result.ok) refreshAfterWrite(props.teamId, core.value);
+  return result;
 }
 
 function pick(root: string): void {
