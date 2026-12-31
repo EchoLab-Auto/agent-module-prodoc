@@ -23,9 +23,10 @@ title: 配置与沙箱
 ```toml
 [[module]]
 id = "echo-agent.prodoc"
-kind = "builtin"
+kind = "stdio"
 name = "ProDoc 文档群"
 enabled = true
+command = "/root/.local/libexec/echo-agent-core/modules/agent-module-prodoc/agent-module-prodoc"
 
 [module.config]
 roots = ["/srv/docs", "/root/work/agent-module-prodoc"]

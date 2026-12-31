@@ -6,15 +6,15 @@
 //! ## 数据怎么流动
 //!
 //! ```text
-//! 扩展 sendCommand(RequestProDocBundle)
-//!        └─► Core 命令通道 ─► prodoc 模块扫描目录
-//!                                   │
-//! 扩展读 state.moduleEvents ◄───────┘  ModuleEvent{prodoc.bundle}
+//! 扩展 InvokeModuleOp{module, method:"RequestProDocBundle", payload}
+//!        └─► Core 通用模块调用 ─► prodoc 模块扫描目录（独立子进程）
+//!                                       │
+//! 扩展读 state.moduleEvents ◄───────────┘  ModuleEvent{prodoc.bundle}
 //! ```
 //!
-//! **内容不走命令回执**：宿主 `apply_command` 只认 `Err`（发错误事件），
-//! `Ok(value)` 的返回值被直接丢弃。所以三条命令的输出全部走模块事件——这条
-//! 事实如果搞错，表现是"命令发了、界面永远转圈"，而且日志里一片安静。
+//! 模块 2026-12 起是进程外（stdio）形态，只能用通用调用通道 `InvokeModuleOp`
+//! 寻址；**内容仍走模块事件**（`prodoc.bundle` 等），命令只回执成/败
+//! （失败回执 `ModuleInvokeResult` 由本扩展的 `acceptEvent` 收下并复位界面）。
 //!
 //! ## 为什么按 core+team+root 分键
 //!
@@ -27,7 +27,6 @@ import {
   currentTeam,
   definePanelExtension,
   registerPanelExtension,
-  sendCommand,
   setMainView,
   state,
   teamModuleEnabled,
@@ -38,6 +37,7 @@ import {
 // 文档群的人付这份体积——所以走 `defineAsyncComponent`，rollup 会切成独立 chunk。
 const ProDocPanel = defineAsyncComponent(() => import('./components/ProDocPanel.vue'));
 import {
+  MODULE_ID,
   type ProDocBundleEvent,
   type ProDocDirsEvent,
   type ProDocReportEvent,
@@ -45,6 +45,7 @@ import {
   bundleKeyOf,
   collectProDocEvents,
 } from './prodoc';
+import { invokeProdoc } from './invoke';
 import { dispatchWriteAcks } from './write';
 import { parseLink, setLinkIntent } from './link-intent';
 // 聊天正文里那条链接的**按钮外观**。样式必须内联进 JS（浏览器原生 ES 模块
@@ -221,7 +222,7 @@ export function openRoot(teamId: string | null, core: string | null, root: strin
   // 换根之后旧的"检查中"状态不属于新根——不复位的话「检查」按钮会一直显示
   // 忙碌，而那个报告的请求其实早就不作数了。
   prodoc.checking = false;
-  const sent = sendCommand({ RequestProDocBundle: { team_id: teamId, root } }, core ?? undefined);
+  const sent = invokeProdoc('RequestProDocBundle', { team_id: teamId, root }, core);
   // 发不出去（未连接 / 多上游下解析不出目标）时必须回滚 `loading`：否则
   // 画布永远停在「正在扫描文档目录…」，看起来像"换目录没反应"。
   if (!sent) {
@@ -262,22 +263,19 @@ export function refresh(teamId: string | null, core: string | null): void {
  */
 export function refreshAfterWrite(teamId: string | null, core: string | null): void {
   if (!prodoc.root) return;
-  sendCommand({ RequestProDocBundle: { team_id: teamId, root: prodoc.root } }, core ?? undefined);
+  invokeProdoc('RequestProDocBundle', { team_id: teamId, root: prodoc.root }, core);
 }
 
 /** 请求根列表。 */
 export function requestRoots(core: string | null): void {
-  // `ProDocRoots` 是**无载荷变体**（Rust 里是 `ProDocRoots,` 而不是 `ProDocRoots { .. }`），
-  // 线格式就是裸字符串。此前写成 `{ ProDocRoots: {} }`，Core 侧反序列化失败、
-  // 整帧被丢弃——「请求根列表」因此一直静默不生效（刷新按钮点了没反应）。
-  sendCommand('ProDocRoots', core ?? undefined);
+  invokeProdoc('ProDocRoots', {}, core);
 }
 
 /** 跑一次文档图检查（报告走事件，不占回执）。 */
 export function check(teamId: string | null, core: string | null): void {
   if (!prodoc.root) return;
   prodoc.checking = true;
-  const sent = sendCommand({ ProDocCheck: { team_id: teamId ?? undefined, root: prodoc.root } }, core ?? undefined);
+  const sent = invokeProdoc('ProDocCheck', { team_id: teamId ?? undefined, root: prodoc.root }, core);
   // 同 `openRoot`：命令没发出去就复位，否则「检查」按钮永远显示忙碌。
   if (!sent) prodoc.checking = false;
 }
@@ -298,13 +296,17 @@ export function activeReport(teamId: string | null, core: string | null): ProDoc
 
 /** 请求目录选择器的一层（`path = null` = 根列表）。 */
 export function browse(core: string | null, path: string | null): void {
-  sendCommand({ BrowseProDocDirs: { path } }, core ?? undefined);
+  invokeProdoc('BrowseProDocDirs', { path }, core);
 }
 
 /** setup 时赋值；hooks.resync 没有 context 参数，只能经它转一次。 */
 let resyncProdoc: () => void = () => {};
 
+/** setup 时记下的上下文：`acceptEvent` 没有参数，失败复位时要取当前 team。 */
+let lastContext: PanelAppContext | null = null;
+
 function setup(context: PanelAppContext): void {
+  lastContext = context;
   resyncProdoc = () => {
     // 丢帧 / 手动重载：根列表与当前根的快照都重拉一份（静默，不置 loading）。
     requestRoots(context.core.value);
@@ -413,9 +415,45 @@ function applyDirs(dirs: ProDocDirsEvent): void {
   if (dirs.roots && dirs.roots.length > 0) prodoc.browseRoots = dirs.roots;
 }
 
+/**
+ * 一次 `InvokeModuleOp` 失败（`ModuleInvokeResult{ok:false}`）。
+ *
+ * 模块业务失败多数另有 `prodoc.error` 事件（面板据此清空加载态）；这里兜的
+ * 是**没有事件**的失败：模块没挂载 / 方法未声明 / 调用超时。没有这一步，界面
+ * 会永远停在「正在扫描文档目录…」或「检查中…」。
+ */
+function applyInvokeFailure(method: string, error: string): void {
+  console.warn(`[prodoc] ${method} 调用失败：`, error);
+  if (method === 'RequestProDocBundle') {
+    const core = state.activeRegion ?? null;
+    const key = activeKey(lastContext?.teamId.value ?? null, core);
+    if (!key) return;
+    const previous = prodoc.entries[key] ?? emptyEntry(core ?? '');
+    prodoc.entries[key] = { ...previous, files: {}, error, loading: false };
+    return;
+  }
+  if (method === 'ProDocCheck') {
+    prodoc.checking = false;
+  }
+}
+
+/**
+ * 拦下本模块的 `ModuleInvokeResult`：成功不处理（业务数据走模块事件），
+ * 失败时复位界面。返回 false = 已消费；其它事件原样放行给壳的 reducer。
+ */
+function acceptEvent(event: unknown): boolean {
+  const frame = event as {
+    ModuleInvokeResult?: { module?: string; method?: string; ok?: boolean; error?: string };
+  };
+  const result = frame.ModuleInvokeResult;
+  if (!result || result.module !== MODULE_ID) return true;
+  if (!result.ok) applyInvokeFailure(result.method ?? '', result.error ?? '模块调用失败');
+  return false;
+}
+
 registerPanelExtension(definePanelExtension({
-  id: 'echo-agent.prodoc',
-  hooks: { setup, linkAction: handleLink, resync() { resyncProdoc(); } },
+  id: MODULE_ID,
+  hooks: { setup, acceptEvent, linkAction: handleLink, resync() { resyncProdoc(); } },
   // **主区视图**，不是浮层（2026-11 用户反馈：浮层里看文档不够好用）。
   //
   // 三条理由都写进了 Panel 的 `PanelMainView` 文档：文档画布需要独占主区

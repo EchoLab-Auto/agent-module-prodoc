@@ -8,6 +8,7 @@ version = "0.1.0"
 dependencies = [
  "echo-defs",
  "echo-module",
+ "echo-module-sdk",
  "rmcp",
  "serde",
  "serde_json",
@@ -239,6 +240,20 @@ source = "git+https://github.com/EchoLab-Auto/echo-fabric-arch?tag=v0.22.0#de379
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "echo-module-sdk"
+version = "0.22.0"
+source = "git+https://github.com/EchoLab-Auto/echo-fabric-arch?tag=v0.22.0#de3793134699218ec0ba37c6b62369f3151737d9"
+dependencies = [
+ "async-trait",
+ "echo-module-api",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

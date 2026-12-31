@@ -85,16 +85,17 @@ graph TB
 id = "echo-agent.prodoc"
 name = "ProDoc 文档群"
 kind = "tool"
-builtin = true
-tag = "inner"
-optional_requires = ["echo-agent.host.skill_registrar"]
+builtin = false
+tag = "outside"
 ```
 
 `include_str!` 读入并在编译期固化：清单散在部署目录里会让「同一个二进制在不同机器上表现
-不同」。版本号由宿主注入（`manifest(version)`），crate 内不写死。
+不同」。`manifest(version)` 把版本号交给调用方注入（独立产物用 `CARGO_PKG_VERSION`，
+进程内形态仍可由宿主传入）。
 
-`optional_requires` 有两个作用：技能的软依赖（缺它时 ProDoc 照常工作），以及宿主的服务依赖
-拓扑排序（技能模块先挂载、接缝先就位）。
+2026-12 起本模块是**进程外**（`kind = "stdio"`）形态，没有 `Ctx` 服务表可查，因此
+`module.toml` 不再声明 `requires` / `optional_requires`：技能与面板 UI 改走协议贡献
+（见 [宿主接线](./host.md)）。
 
 ## 事件出口
 

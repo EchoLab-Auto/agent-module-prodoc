@@ -14,22 +14,22 @@ title: 面板 UI
 画布组件走 `defineAsyncComponent`：它把渲染器（布局 / 边路由 / 搜索 / 编辑器）一起带进来，
 约 240 KB。面板首屏只需要一个「文档」按钮，没必要为没打开过文档群的人付这份体积。
 
-扩展向 Core 登记（`lib::register_panel_ui`），Panel 启动时经 `echo-agent.panel-ui.list`
+模块在 `serve.rs` 里经 `panel_ui` 贡献登记，Panel 启动时经 `echo-agent.panel-ui.list`
 拿到清单再 `import()`。此前只能靠 `PANEL_UI_EXTENSIONS` 在面板构建期编进产物——改一行 UI
 要重建整个面板。
 
 ## 数据流
 
 ```text
-扩展 sendCommand(RequestProDocBundle)
-       └─► Core 命令通道 ─► prodoc 模块扫描目录
-                                  │
-扩展读 state.moduleEvents ◄───────┘  ModuleEvent{prodoc.bundle}
+扩展 InvokeModuleOp{module:"echo-agent.prodoc", method:"RequestProDocBundle", payload}
+       └─► Core 通用模块调用 ─► prodoc 子进程扫描目录
+                                       │
+扩展读 state.moduleEvents ◄────────────┘  ModuleEvent{prodoc.bundle}
 ```
 
-三条读命令（`RequestProDocBundle` / `BrowseProDocDirs` / `ProDocRoots`）的输出**全部走模块
-事件**：宿主 `apply_command` 只认 `Err`，`Ok(value)` 被丢弃。这条如果搞错，表现是「命令发了、
-界面永远转圈」，而且日志一片安静。
+三条读命令（`RequestProDocBundle` / `BrowseProDocDirs` / `ProDocRoots`）的业务输出**全部走模块
+事件**；`ModuleInvokeResult` 只有成败回执（失败时由扩展的 `acceptEvent` 复位界面）。这条如果
+搞错，表现是「命令发了、界面永远转圈」，而且日志一片安静。
 
 ## 为什么按 core+team+root 分键
 

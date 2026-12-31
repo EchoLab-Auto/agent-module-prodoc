@@ -6,39 +6,30 @@ title: 宿主接线
 
 # 宿主接线
 
-本模块是 Core 的**内置模块**（`tag = "inner"`，以 git 依赖参与 Core 构建）。下面五步是
-Core 侧需要维护的全部内容。
+2026-12 起本模块以**进程外（stdio）形态**接入 Core：`modules.toml` 里 `kind = "stdio"`
+的外部条目，按帧协议（`echo-module-sdk` 的 `serve_stdio`）握手。进程内内置形态（git 依赖
+编进 Core、`builtin_modules.rs` 的 `push_module`）不再需要。
 
-## 1. 依赖
+## 1. 二进制
 
-```toml
-# EchoAgentCore 的 Cargo.toml
-agent-module-prodoc = { git = "https://github.com/EchoLab-Auto/agent-module-prodoc", branch = "main" }
+```bash
+cargo build --release
+# modules.toml 的 command 指向它（部署时复制到 Core 的 modules 目录）
+target/release/agent-module-prodoc
 ```
 
-框架类型（`echo-module`）按 tag 取自 `echo-fabric-arch`，必须与 Core 根 `Cargo.toml` 保持同一
-tag——同一进程里不能出现两份 `Box<dyn Module>`。
+不带参数即以宿主帧协议启动（配置由 `Hello.config` 下发，即 `[module.config]`）。
+`--mcp` 是另一个形态（给 MCP 客户端）。
 
-## 2. 内置模块登记
-
-```rust
-// source/modules/core/src/builtin_modules.rs
-push_module(&mut catalog, agent_module_prodoc::module(version))?;
-```
-
-## 3. 门控清单
-
-`scripts/update.sh` 的 `expected_ids` 加 `echo-agent.prodoc`。它与 `BUILTIN_MODULE_IDS` 的
-一致性由 `instance_manifests` 测试守护——漏加的表现是「模块装了但被当作未知 id」。
-
-## 4. 配置
+## 2. 配置
 
 ```toml
 [[module]]
 id = "echo-agent.prodoc"
-kind = "builtin"
+kind = "stdio"
 name = "ProDoc 文档群"
 enabled = true
+command = "/root/.local/libexec/echo-agent-core/modules/agent-module-prodoc/agent-module-prodoc"
 
 [module.config]
 # 空 = 只允许 HOME。不配这一项等于给面板开了一个「读全盘 .md」的口子。
@@ -47,7 +38,24 @@ roots = ["/root/work/agent-module-prodoc"]
 
 `roots` 的语义与沙箱细节见 [配置与沙箱](./config.md)。
 
-## 5. 工具经 MCP 暴露
+## 3. 能力交付（协议贡献）
+
+进程外形态没有 `Ctx` 服务表，三样东西改走协议贡献（`src/serve.rs`）：
+
+| 能力 | 贡献 |
+|---|---|
+| 8 条方法（`RequestProDocBundle` 等） | `Contribution::Command`，面板经 `InvokeModuleOp` 调用 |
+| 技能 `prodoc-format` | `CapabilityDecl::Skill`（`echo-agent.capability`） |
+| 面板 UI bundle | `Contribution::Custom` 的 `panel_ui` 分类 |
+
+## 4. 面板扩展
+
+```bash
+cd panel-ui && npx vite build
+# 把 dist/ 同步到面板的 panel-extensions/echo-agent.prodoc/
+```
+
+## 5. 工具经 MCP 暴露（另一形态）
 
 模型侧的两个工具**通过 Core 的 `echo-agent.mcp` 客户端模块接入**（不是 Core 内的转发壳）：
 

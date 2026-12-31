@@ -2,21 +2,19 @@
 #
 # 代码用 `include_str!` 读这个文件构造 manifest（见 `src/lib.rs` 的
 # `manifest()`），改标题/描述不必改 Rust。
+#
+# 2026-12 起本模块**以独立二进制交付**（`agent-module-prodoc`，宿主帧协议
+# stdio 形态，见 `serve.rs`），不再要求 Core 以 git 依赖编入。这里的
+# `builtin` / `tag` 是独立产物形态的取值：面板分组读 `tag`，继续写 `inner`
+# 会让人以为它随 Core 发布。
+#
+# 进程外形态没有 `Ctx` 服务表可查（技能与面板 UI 改走能力声明 /
+# `panel_ui` 贡献，见 `serve.rs`），因此不再声明 `requires` /
+# `optional_requires` —— 那三个键描述的是"进程内 mount 时解析哪些服务"。
 
 id = "echo-agent.prodoc"
 name = "ProDoc 文档群"
 kind = "tool"
 description = "把 Markdown 目录渲染成可交互的文档图画布（ProDoc）"
-builtin = true
-# 随 Core 发布（以 git 依赖参与 Core 构建），不随运行期配置变化。
-tag = "inner"
-
-# 技能注册接缝（`skills.dir` 提供）。软依赖：缺它时 ProDoc 照常工作，只是
-# 提示词里少 `prodoc-format` 那段规则（正文随本模块的 `mount` 登记）。
-#
-# 第二个作用是**排序**：宿主按 requires + optional_requires 做服务依赖拓扑
-# 排序，技能模块因此先挂载、接缝先就位。
-optional_requires = [
-    "echo-agent.host.skill_registrar",
-]
-
+builtin = false
+tag = "outside"

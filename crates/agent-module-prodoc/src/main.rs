@@ -1,10 +1,19 @@
-//! `agent-module-prodoc` —— MCP server 形态的独立产物。
+//! `agent-module-prodoc` —— ProDoc 模块的独立产物入口。
+//!
+//! 两种形态，同一份二进制（与 checklist 同款取舍：拆两个二进制会让"我改的
+//! 是哪一份"变成必须回答的问题，参数切换让实现只可能有一份）：
 //!
 //! ```text
-//! agent-module-prodoc --mcp [--config <path>] [--roots <a,b>]
+//! agent-module-prodoc                          # 宿主帧协议（modules.toml 的 kind = "stdio" 条目）
+//! agent-module-prodoc --mcp [--config <path>] [--roots <a,b>]   # MCP server（给 MCP 客户端用）
 //! ```
 //!
-//! 拉起方式（Claude Desktop / Cursor 之类 MCP 客户端的 `mcpServers` 条目同形）：
+//! 宿主经 `modules.toml` 的 `kind = "stdio"` 条目拉起时不带参数——默认就是
+//! 宿主帧协议（`serve_stdio`），配置由 `Hello.config` 下发（`[module.config]`
+//! 的 `roots` 等键与进程内形态同一份形状）。
+//!
+//! MCP 形态（`--mcp`）是给 Claude Desktop / Cursor 之类 MCP 客户端的
+//! `mcpServers` 条目用的，与宿主形态共用一个二进制：
 //!
 //! ```json
 //! {
@@ -17,23 +26,18 @@
 //! }
 //! ```
 //!
-//! ## 为什么没有宿主帧协议那条路
-//!
-//! ProDoc 的进程内形态是 Core 的 **builtin 模块**（`agent_module_prodoc::module`
-//! 编进 Core，`modules.toml` 里 `kind = "builtin"`），不需要另起进程。这个二进制
-//! 因此只提供一个形态：`--mcp`。不给 `--mcp` 时打用法并**以非零码退出**——比
-//! "看起来启动了但什么都不做"诚实。
-//!
 //! ## stdout 是协议通道
 //!
 //! 日志一律走 stderr（`tracing_subscriber` 的 writer 显式指定）：stdout 上混进
-//! 一行日志就是一条损坏的 JSON-RPC 帧。
+//! 一行日志就是一条损坏的协议帧。
 
 use std::sync::Arc;
 
 use agent_module_prodoc::cli;
 use agent_module_prodoc::mcp_server::ProDocMcpServer;
+use agent_module_prodoc::serve::ProdocModule;
 use agent_module_prodoc::ModuleState;
+use echo_module_sdk::serve_stdio;
 
 #[tokio::main]
 async fn main() {
@@ -55,14 +59,27 @@ async fn main() {
         }
     };
 
-    if !options.mcp {
-        eprintln!("本二进制只提供 MCP server 形态，请加 --mcp。\n\n{}", cli::USAGE);
-        std::process::exit(2);
+    if options.mcp {
+        run_mcp(&options).await;
+        return;
     }
 
+    tracing::info!(
+        module = agent_module_prodoc::MODULE_ID,
+        "prodoc module starting (standalone, host stdio protocol)"
+    );
+    if let Err(error) = serve_stdio(ProdocModule::new()).await {
+        tracing::error!(%error, "prodoc module exited with an error");
+        std::process::exit(1);
+    }
+}
+
+/// MCP server 形态（`--mcp`）：白名单来自 `--roots` / `--config`，与宿主形态
+/// 共用 `ModuleState` 与同一份命令实现（`mcp_server.rs` 只是另一层运输）。
+async fn run_mcp(options: &cli::Options) {
     // 配置读不懂就不启动：先给你一个明确的失败，而不是一个"工具在、但每次调用
     // 都说根不在白名单里"的 server。
-    let config = match cli::load_config(&options) {
+    let config = match cli::load_config(options) {
         Ok(config) => config,
         Err(message) => {
             eprintln!("{message}");

@@ -44,9 +44,11 @@ pub struct Options {
     pub roots: Vec<String>,
 }
 
-/// 用法说明（`--help`、参数写错、以及"没给 `--mcp`"时都打这一份）。
+/// 用法说明（`--help`、参数写错时打这一份）。
 pub const USAGE: &str = "\
 用法：
+  agent-module-prodoc                      以宿主帧协议启动（modules.toml 的
+                                           kind = \"stdio\" 条目就这样拉起它）
   agent-module-prodoc --mcp [--config <path>] [--roots <a,b>]
 
   --mcp             以 MCP server 形态启动（stdio，换行分隔的 JSON-RPC）。
@@ -55,8 +57,8 @@ pub const USAGE: &str = "\
   --roots <a,b>     文档根白名单（逗号分隔，可重复给）。给了就压过 --config 的
                     roots；两个都不给时回退 HOME（与宿主形态的空 roots 同义）。
 
-不给 --mcp 时本二进制不提供宿主帧协议：ProDoc 的进程内形态是 Core 的
-builtin 模块（agent_module_prodoc::module），不需要这个二进制。";
+不给 --mcp 时走宿主帧协议：配置由宿主握手（Hello.config）下发，不需要
+--config / --roots。";
 
 /// 解析参数。
 ///

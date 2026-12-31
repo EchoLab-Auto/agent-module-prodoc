@@ -30,9 +30,9 @@ graph LR
   Mcp --> Client[MCP 客户端]
 ```
 
-Core 只保留**通用接线**：依赖、内置模块登记、配置，以及 `echo-agent.mcp` 里那条拉起
-`agent-module-prodoc --mcp` 的 server（工具经 MCP 接入）。ProDoc 的扫描、路径沙箱、
-写盘、检查全在本仓。
+Core 只保留**通用接线**：`modules.toml` 的 `kind = "stdio"` 条目与配置，以及
+`echo-agent.mcp` 里那条拉起 `agent-module-prodoc --mcp` 的 server（工具经 MCP 接入）。
+ProDoc 的扫描、路径沙箱、写盘、检查全在本仓。
 
 ## 模块清单是单一真值
 

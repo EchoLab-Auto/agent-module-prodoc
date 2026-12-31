@@ -39,11 +39,18 @@ async function tick() {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+/** 命令里的 `InvokeModuleOp`（模块方法的通用调用通道）。 */
+function invokeOf(command: Record<string, unknown>): {
+  module: string;
+  method: string;
+  payload: Record<string, unknown>;
+} {
+  return command.InvokeModuleOp as { module: string; method: string; payload: Record<string, unknown> };
+}
+
 /** 取出最近一条命令的 `request_id`（模拟 Core 回执时要原样带回）。 */
 function lastRequestId(): string {
-  const command = sent[sent.length - 1];
-  const payload = Object.values(command)[0] as Record<string, unknown>;
-  return String(payload.request_id);
+  return String(invokeOf(sent[sent.length - 1]).payload.request_id);
 }
 
 beforeEach(() => {
@@ -76,6 +83,9 @@ describe('saveFile', () => {
     const promise = saveFile(target, 'a.md', 'v2', 'v1');
     await tick();
     expect(sent).toHaveLength(1);
+    const invoke = invokeOf(sent[0]);
+    expect(invoke.module).toBe('echo-agent.prodoc');
+    expect(invoke.method).toBe('SaveProDocFile');
     dispatchWriteAcks([
       { request_id: lastRequestId(), root: '/srv/docs', path: 'a.md', ok: true },
     ]);
@@ -97,7 +107,7 @@ describe('saveFile', () => {
     await vi.waitFor(() => expect(sent).toHaveLength(2));
 
     // 第二次提交：内容 = 合并结果，base = 刚读到的磁盘内容。
-    const second = Object.values(sent[1])[0] as Record<string, unknown>;
+    const second = invokeOf(sent[1]).payload;
     expect(second.base).toBe(disk);
     expect(String(second.content)).toContain('disk-extra');
     expect(String(second.content)).toContain('mine');

@@ -38,7 +38,7 @@ agent-module-prodoc --mcp [--config <path>] [--roots <a,b>]
 
 MCP 客户端里的配置同形（`mcpServers` 条目：`command` + `args`）。
 
-- **不给 `--mcp`**：本二进制不提供宿主帧协议（进程内形态是 Core 的 builtin 模块，用不着它），
+- **不给 `--mcp`**：本二进制以宿主帧协议启动（`modules.toml` 的 `kind = "stdio"` 条目默认用法），
   打用法并**以非零码退出**；
 - **参数拼错**（如 `--rotos`）直接报错——被静默忽略的结果是"白名单没生效、回退 HOME"；
 - **`--roots` 里的目录不存在**也直接拒绝启动：白名单全失效会退化成空，而空 `roots` 的语义

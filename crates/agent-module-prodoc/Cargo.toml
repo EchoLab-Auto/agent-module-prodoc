@@ -9,6 +9,8 @@ description = "ProDoc 文档群模块：把一棵 Markdown 目录读成文档图
 
 [dependencies]
 echo-module = { workspace = true }
+# 进程外形态（`serve.rs`）：ModuleHandler + serve_stdio。
+echo-module-sdk = { workspace = true }
 echo-defs = { workspace = true }
 
 # MCP server 形态（`mcp_server.rs`）：同一份文档图能力，说的是 MCP。

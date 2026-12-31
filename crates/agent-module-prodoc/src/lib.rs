@@ -39,6 +39,8 @@ pub mod links;
 // MCP server 形态：同一份业务逻辑，说的是 MCP 而不是宿主帧协议。
 pub mod mcp_server;
 pub mod paths;
+// 进程外形态（stdio 宿主协议）：独立产物入口 `main.rs` 用它。
+pub mod serve;
 // 两个对外工具的参数声明——MCP 的 `inputSchema` 与命令侧校验的**同一份**来源。
 pub mod tool_schema;
 pub mod write;

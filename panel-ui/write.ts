@@ -17,8 +17,9 @@
 //!
 //! 两次往返换来的是**两端行为一致**——这是刻意的取舍，不是疏忽。
 
-import { sendCommand, state } from '@echo-agent/panel';
+import { state } from '@echo-agent/panel';
 import { FILE_EVENT, SAVED_EVENT, DELETED_EVENT, type WriteAckEvent } from './prodoc';
+import { invokeProdoc } from './invoke';
 
 /** 一次写操作的结果（与 ProDoc 组件的 `SaveResult` 形状兼容）。 */
 export interface WriteResult {
@@ -69,33 +70,16 @@ export function dispatchWriteAcks(acks: WriteAckEvent[]): void {
   }
 }
 
+/** 写方法名（模块的命令域，经 `InvokeModuleOp` 寻址）。 */
+type WriteMethod = 'ReadProDocFile' | 'SaveProDocFile' | 'DeleteProDocFile';
+
 /** 发一条写命令并等它的回执（超时 / 断线都落到 reject 的可读错误）。 */
 function requestWrite(
-  command:
-    | { ReadProDocFile: { team_id?: string; root: string; path: string; request_id: string } }
-    | {
-        SaveProDocFile: {
-          team_id?: string;
-          root: string;
-          path: string;
-          content: string;
-          base?: string;
-          request_id: string;
-        };
-      }
-    | {
-        DeleteProDocFile: {
-          team_id?: string;
-          root: string;
-          path: string;
-          base?: string;
-          request_id: string;
-        };
-      },
+  method: WriteMethod,
+  payload: Record<string, unknown>,
   core: string | null,
 ): Promise<WriteAckEvent> {
   const request_id = nextRequestId();
-  const payload = Object.values(command)[0] as Record<string, unknown>;
   payload.request_id = request_id;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -106,7 +90,7 @@ function requestWrite(
       clearTimeout(timer);
       resolve(ack);
     });
-    const sent = sendCommand(command as never, core ?? undefined);
+    const sent = invokeProdoc(method, payload, core);
     if (!sent) {
       clearTimeout(timer);
       pending.delete(request_id);
@@ -142,15 +126,13 @@ export async function saveFile(
 ): Promise<WriteResult> {
   try {
     const first = await requestWrite(
+      'SaveProDocFile',
       {
-        SaveProDocFile: {
-          team_id: target.teamId ?? undefined,
-          root: target.root,
-          path,
-          content,
-          base,
-          request_id: '',
-        },
+        team_id: target.teamId ?? undefined,
+        root: target.root,
+        path,
+        content,
+        base,
       },
       target.core,
     );
@@ -177,16 +159,14 @@ export async function saveFile(
       };
     }
     const second = await requestWrite(
+      'SaveProDocFile',
       {
-        SaveProDocFile: {
-          team_id: target.teamId ?? undefined,
-          root: target.root,
-          path,
-          content: merged.result,
-          // 以刚读到的磁盘内容为基准重发：若此刻又变了，会再次冲突并重新合并。
-          base: first.disk,
-          request_id: '',
-        },
+        team_id: target.teamId ?? undefined,
+        root: target.root,
+        path,
+        content: merged.result,
+        // 以刚读到的磁盘内容为基准重发：若此刻又变了，会再次冲突并重新合并。
+        base: first.disk,
       },
       target.core,
     );
@@ -212,14 +192,12 @@ export async function deleteFile(
 ): Promise<WriteResult> {
   try {
     const ack = await requestWrite(
+      'DeleteProDocFile',
       {
-        DeleteProDocFile: {
-          team_id: target.teamId ?? undefined,
-          root: target.root,
-          path,
-          base,
-          request_id: '',
-        },
+        team_id: target.teamId ?? undefined,
+        root: target.root,
+        path,
+        base,
       },
       target.core,
     );

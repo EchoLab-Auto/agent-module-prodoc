@@ -125,39 +125,43 @@ PANEL_UI_EXTENSIONS="/path/to/agent-module-workspace/panel-ui:/path/to/agent-mod
 
 ## 宿主侧接线（EchoAgentCore）
 
-1. Core 的 `Cargo.toml` 加依赖：
+2026-12 起模块以**独立二进制**交付（`modules.toml` 的 `kind = "stdio"` 外部模块），
+不再要求 Core 以 git 依赖编入。接线只有四步：
 
-   ```toml
-   agent-module-prodoc = { git = "https://github.com/EchoLab-Auto/agent-module-prodoc", branch = "main" }
+1. 构建并安装二进制（默认即宿主帧协议形态；`--mcp` 是另一个形态）：
+
+   ```bash
+   cargo build --release
+   install -m 755 target/release/agent-module-prodoc \
+     ~/.local/libexec/echo-agent-core/modules/agent-module-prodoc/agent-module-prodoc
    ```
 
-2. 内置模块目录登记（`source/modules/core/src/builtin_modules.rs`）：
-
-   ```rust
-   push_module(&mut catalog, agent_module_prodoc::module(version))?;
-   ```
-
-3. `scripts/update.sh` 的 `expected_ids` 加 `echo-agent.prodoc`（与
-   `BUILTIN_MODULE_IDS` 的一致性由 `instance_manifests` 测试守护）。
-
-4. `modules.toml` 配置允许的文档根：
+2. `modules.toml` 登记为 stdio 模块并给配置：
 
    ```toml
    [[module]]
    id = "echo-agent.prodoc"
-   kind = "builtin"
+   kind = "stdio"
    name = "ProDoc 文档群"
    enabled = true
+   command = "/root/.local/libexec/echo-agent-core/modules/agent-module-prodoc/agent-module-prodoc"
 
    [module.config]
-   # 空 = 只允许 HOME。不配这一项等于给面板开了一个"读全盘 .md"的口子。
+   # 空 = 只允许 HOME。不配这一项等于给面板开了一个「读全盘 .md」的口子。
    roots = ["/srv/docs"]
    ```
 
-5. 模型侧的两个工具**经 Core 的 `echo-agent.mcp` 客户端模块接入**：给它加一条 server
-   `name = "prodoc"`，命令是 `agent-module-prodoc --mcp --config <modules.toml>`，模型看到
-   的工具名是 `mcp__prodoc__prodoc_check` / `mcp__prodoc__prodoc_docs`。详细配置见
-   [宿主接线](document/host.md)与 [MCP 服务形态](document/mcp.md)。
+3. 面板扩展：把 `panel-ui` 构建产物 `dist/` 同步到面板的
+   `panel-extensions/echo-agent.prodoc/`（模块经 `panel_ui` 贡献告诉面板加载
+   `panel-extensions/echo-agent.prodoc/index.js`）。
+
+4. 模型侧的两个工具仍经 Core 的 `echo-agent.mcp` 客户端模块接入（`agent-module-prodoc --mcp`），
+   详见 [宿主接线](document/host.md)与 [MCP 服务形态](document/mcp.md)。
+
+模块经 `InvokeModuleOp { module: "echo-agent.prodoc", method, payload }` 接受 8 条方法；
+技能 `prodoc-format` 经能力声明贡献，事件经 `Emit` 上报——进程外形态没有 `Ctx` 服务表。
+旧的进程内接线（Core `Cargo.toml` 的 git 依赖、`builtin_modules.rs` 的 `push_module`、
+`scripts/update.sh` 的 `expected_ids`）不再需要。
 
 `prodoc_docs` 给的是"点一下就跳到文档图那个节点"的链接：用户在聊天里点，面板切到「文档」
 视图并把这个框居中。链路见[定位链接与跳转](document/links.md)。

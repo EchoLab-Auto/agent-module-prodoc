@@ -10,6 +10,8 @@
 //! **通用**通道：模块 `emit` 一个名字 + 载荷，宿主不认识就原样包成
 //! `BackendEvent::ModuleEvent` 推给面板。加专用变体意味着改两端的类型定义、
 //! 更新协议同步测试，而收益只是"类型更窄"——对三个事件不值得。
+/** 本模块的 id（`InvokeModuleOp` 的寻址目标，与本扩展 id 一致）。 */
+export const MODULE_ID = 'echo-agent.prodoc';
 
 /** 面板 `state.moduleEvents` 里的一条（结构见 `ModuleEventEntry`）。 */
 export interface ModuleEventLike {
@@ -187,7 +189,7 @@ export function collectProDocEvents(events: readonly ModuleEventLike[]): {
   // - 同一个 root 的**第一条**（最新）状态才是要用的；
   // - 根列表 / 目录层同理取第一条。
   for (const event of events) {
-    if (event.module !== 'echo-agent.prodoc') continue;
+    if (event.module !== MODULE_ID) continue;
     const payload = (event.payload ?? {}) as Record<string, unknown>;
     switch (event.name) {
       case BUNDLE_EVENT: {
